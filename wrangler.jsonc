@@ -3,8 +3,8 @@
   // No deploy pelo painel Cloudflare (conectado ao GitHub):
   //   Build command:  npm run build
   //   Deploy command: npx wrangler deploy
-  // Link grátis ativo: https://nex3d.guilhermeicaro7270.workers.dev
-  "name": "nex3d",
+  // Link grátis ativo: https://loja.nex3d.workers.dev
+  "name": "loja",
   "main": "./worker/index.js",
   "compatibility_date": "2026-12-16",
   "workers_dev": true,
