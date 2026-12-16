@@ -1,0 +1,25 @@
+{
+  "name": "NEX3D — Ideias que ganham forma",
+  "short_name": "NEX3D",
+  "description": "Peças e objetos impressos em 3D feitos camada por camada exclusivamente em São Luís, MA.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0A0F1E",
+  "theme_color": "#0A0F1E",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "/assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

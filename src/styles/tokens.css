@@ -1,0 +1,106 @@
+:root {
+  /* Paleta Oficial — Manual de Identidade Visual NEX3D (Pág. 09 e 10) */
+  --nex-blue: #0066ff;        /* Azul Nex — Cor principal */
+  --nex-blue-hover: #1a78ff;
+  --nex-cyan: #00aeff;        /* Ciano Camada — Luz e destaque (7,7:1 sobre Noite) */
+  --nex-deep: #0117c8;        /* Azul Profundo — Sombra dos degradês */
+  --nex-navy: #00082e;        /* Marinho Dobra — Faces internas */
+  --nex-night: #0a0f1e;       /* Noite — Fundo escuro oficial */
+  --nex-ice: #f2f5fa;         /* Gelo — Contraste técnico / QR */
+
+  --nex-blue-soft: rgba(0, 102, 255, 0.16);
+  --nex-cyan-soft: rgba(0, 174, 255, 0.14);
+  --nex-blue-ring: rgba(0, 174, 255, 0.34);
+
+  /* Degradês Oficiais (sempre 135°, claro → escuro) */
+  --grad-camada: linear-gradient(135deg, #00aeff 0%, #0066ff 100%);
+  --grad-volume: linear-gradient(135deg, #0066ff 0%, #0117c8 100%);
+  --grad-profundidade: linear-gradient(135deg, #0117c8 0%, #00082e 100%);
+
+  /* Superfícies Dark Mode Integral (Baseado em Noite #0A0F1E) */
+  --bg-canvas: #0a0f1e;
+  --bg-surface: #10172b;
+  --bg-surface-elevated: #151f38;
+  --bg-studio: #eaf0f7;
+  --bg-subtle: #16213b;
+
+  /* Superfícies Profundas */
+  --bg-obsidian: #070b17;
+  --bg-obsidian-2: #0d1426;
+  --bg-obsidian-card: rgba(255, 255, 255, 0.04);
+  --bg-obsidian-card-hover: rgba(255, 255, 255, 0.08);
+
+  /* Tipografia & Contraste WCAG (Branco sobre Noite 19,1:1) */
+  --ink-primary: #f8fafc;
+  --ink-secondary: #b4c2dc;
+  --ink-muted: #7f91b3;
+  --ink-on-dark: #f8fafc;
+  --ink-on-dark-muted: #9eb0cf;
+
+  /* Bordas */
+  --border-subtle: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.17);
+  --border-accent: rgba(0, 174, 255, 0.28);
+  --border-dark: rgba(255, 255, 255, 0.1);
+  --border-dark-strong: rgba(255, 255, 255, 0.2);
+
+  /* Semânticas (Alta legibilidade em fundo escuro) */
+  --success: #22c55e;
+  --success-soft: rgba(34, 197, 94, 0.14);
+  --warning: #f59e0b;
+  --danger: #ef4444;
+
+  /* Tipografia Oficial do Manual (Pág. 11: Montserrat + Inter) */
+  --font-display: 'Montserrat', Arial, sans-serif;
+  --font-sans: 'Inter', 'Roboto', Arial, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Raios */
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --radius-xl: 28px;
+  --radius-pill: 9999px;
+
+  /* Sombras & Óptica Liquid Glass */
+  --glass-bg: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.095) 0%,
+    rgba(16, 26, 52, 0.56) 44%,
+    rgba(10, 15, 30, 0.78) 100%
+  );
+  --glass-bg-strong: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.13) 0%,
+    rgba(15, 24, 48, 0.74) 46%,
+    rgba(8, 13, 27, 0.9) 100%
+  );
+  --glass-bg-pill: linear-gradient(
+    150deg,
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(14, 24, 48, 0.55) 100%
+  );
+  --glass-blur: blur(24px) saturate(185%);
+  --glass-blur-heavy: blur(32px) saturate(200%);
+  --glass-rim:
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    inset 0 -1px 0 rgba(0, 174, 255, 0.14),
+    inset 1px 0 0 rgba(255, 255, 255, 0.08);
+  --glass-border: rgba(255, 255, 255, 0.16);
+  --glass-border-hover: rgba(0, 174, 255, 0.48);
+
+  --shadow-xs: 0 4px 12px rgba(0, 0, 0, 0.26);
+  --shadow-sm: 0 10px 28px rgba(0, 0, 0, 0.36);
+  --shadow-md: 0 18px 46px rgba(0, 0, 0, 0.48);
+  --shadow-lg: 0 30px 76px rgba(0, 0, 0, 0.65);
+  --shadow-blue: 0 10px 30px rgba(0, 102, 255, 0.36);
+
+  /* Layout & Curvas de Animação Silky */
+  --container-max: 1280px;
+  --header-h: 72px;
+  --mobile-nav-h: 66px;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.38, 0.64, 1);
+  --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
+}

@@ -1,0 +1,630 @@
+import { useEffect, useMemo, useState } from 'react';
+import { CheckCircle2, ChevronDown, SlidersHorizontal } from 'lucide-react';
+import { AccountPage, type AccountRoute } from './components/AccountPage';
+import { CartDrawer } from './components/CartDrawer';
+import {
+  BestSellersRail,
+  CategoryTiles,
+  FinalCta,
+  HowItWorks,
+  WelcomeCoupon,
+} from './components/ConversionSections';
+import { CustomQuoteStudio } from './components/CustomQuoteStudio';
+import { Header } from './components/Header';
+import { Hero } from './components/Hero';
+import { MaterialsAndLab } from './components/MaterialsAndLab';
+import { PaymentSuccessPage } from './components/PaymentSuccessPage';
+import { ProductCard } from './components/ProductCard';
+import { ProductModal } from './components/ProductModal';
+import {
+  Footer,
+  MobileBottomNav,
+  ReviewsAndFaq,
+  SearchModal,
+  WishlistModal,
+} from './components/SecondaryUI';
+import {
+  TransparentCheckoutPage,
+  type TransparentCheckoutSummary,
+} from './components/TransparentCheckoutPage';
+import { CATEGORIES, PRODUCTS } from './data/products';
+import { useAnimatedPresence } from './hooks/useAnimatedPresence';
+import { useGlobalScrollReveal } from './hooks/useAndroidUX';
+import { api, type UserProfile } from './services/api';
+import type {
+  CartItem,
+  CategoryId,
+  FilamentColor,
+  MaterialCode,
+  PrintFinishOption,
+  Product,
+  ProductSize,
+} from './types';
+
+type SortOption = 'featured' | 'price-asc' | 'price-desc' | 'newest';
+
+const CART_STORAGE_KEY = 'nex3d_cart_v1';
+const WISHLIST_STORAGE_KEY = 'nex3d_wishlist_v1';
+
+function loadStorage<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+type AppRoute = '/' | AccountRoute | '/pagamento' | '/pagamento-concluido';
+
+function readInitialRoute(): AppRoute {
+  const path = window.location.pathname;
+  if (
+    path === '/criar-conta' ||
+    path === '/entrar' ||
+    path === '/minha-conta' ||
+    path === '/pagamento' ||
+    path === '/pagamento-concluido'
+  ) {
+    return path;
+  }
+  return '/';
+}
+
+export function App() {
+  const [route, setRoute] = useState<AppRoute>(() => readInitialRoute());
+  const [cart, setCart] = useState<CartItem[]>(() => loadStorage<CartItem[]>(CART_STORAGE_KEY, []));
+  const [wishlist, setWishlist] = useState<string[]>(() =>
+    loadStorage<string[]>(WISHLIST_STORAGE_KEY, [])
+  );
+  const [user, setUser] = useState<UserProfile | null>(null);
+
+  const [category, setCategory] = useState<CategoryId>('todos');
+  const [materialFilter, setMaterialFilter] = useState<MaterialCode | 'todos'>('todos');
+  const [sortBy, setSortBy] = useState<SortOption>('featured');
+
+  const [activeProduct, setActiveProduct] = useState<{
+    product: Product;
+    color?: FilamentColor;
+  } | null>(null);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [checkoutSummary, setCheckoutSummary] = useState<TransparentCheckoutSummary | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [wishlistOpen, setWishlistOpen] = useState(false);
+
+  const [mobileTab, setMobileTab] = useState<'inicio' | 'loja' | 'sob-medida'>('inicio');
+  const [toast, setToast] = useState<string | null>(null);
+  const [toastText, setToastText] = useState<string>('');
+  const toastPresence = useAnimatedPresence(Boolean(toast), 320);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
+    } catch {
+      // ignora em navegação privada restrita
+    }
+  }, [cart]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(WISHLIST_STORAGE_KEY, JSON.stringify(wishlist));
+    } catch {
+      // ignora
+    }
+  }, [wishlist]);
+
+  // Carrega sessão autenticada do banco SQLite ao abrir o site
+  useEffect(() => {
+    api
+      .getMe()
+      .then((res) => {
+        if (res.user) {
+          setUser(res.user);
+          if (res.wishlist.length > 0) {
+            setWishlist((prev) => Array.from(new Set([...res.wishlist, ...prev])));
+          }
+        }
+      })
+      .catch(() => {
+        // Silencioso se o backend estiver offline
+      });
+  }, []);
+
+  // Sincroniza botão Voltar do navegador / Android com a navegação entre loja e página de conta
+  useEffect(() => {
+    const onPopState = () => setRoute(readInitialRoute());
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  function navigateTo(next: AppRoute) {
+    if (window.location.pathname !== next) {
+      window.history.pushState({}, '', next);
+    }
+    setRoute(next);
+  }
+
+  // Animações fluidas de scroll reveal (especialmente ricas no Android)
+  useGlobalScrollReveal(`${route}-${category}-${materialFilter}-${sortBy}`);
+
+  // Atalho Ctrl+K / Cmd+K para busca rápida no PC
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  // Destaque automático da aba ativa no Android Bottom Nav conforme o scroll
+  useEffect(() => {
+    const onScroll = () => {
+      const customEl = document.getElementById('sob-medida');
+      const catalogEl = document.getElementById('catalogo');
+      const y = window.scrollY + 260;
+      if (customEl && y >= customEl.offsetTop) {
+        setMobileTab('sob-medida');
+      } else if (catalogEl && y >= catalogEl.offsetTop) {
+        setMobileTab('loja');
+      } else {
+        setMobileTab('inicio');
+      }
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  function notify(msg: string) {
+    setToastText(msg);
+    setToast(msg);
+  }
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = window.setTimeout(() => setToast(null), 2800);
+    return () => window.clearTimeout(t);
+  }, [toast]);
+
+  const filteredProducts = useMemo(() => {
+    const list = PRODUCTS.filter((p) => {
+      if (category !== 'todos' && p.category !== category) return false;
+      if (materialFilter !== 'todos' && p.material !== materialFilter) return false;
+      return true;
+    });
+
+    const sorted = [...list];
+    if (sortBy === 'price-asc') sorted.sort((a, b) => a.price - b.price);
+    else if (sortBy === 'price-desc') sorted.sort((a, b) => b.price - a.price);
+    else if (sortBy === 'newest') sorted.sort((a, b) => Number(Boolean(b.isNew)) - Number(Boolean(a.isNew)));
+    else sorted.sort((a, b) => a.featuredRank - b.featuredRank);
+    return sorted;
+  }, [category, materialFilter, sortBy]);
+
+  const cartCount = useMemo(() => cart.reduce((acc, item) => acc + item.quantity, 0), [cart]);
+  const wishlistedProducts = useMemo(
+    () => PRODUCTS.filter((p) => wishlist.includes(p.id)),
+    [wishlist]
+  );
+
+  // Dados de vitrine para o Hero e o trilho de mais pedidos
+  const bestSellers = useMemo(
+    () => [...PRODUCTS].sort((a, b) => a.featuredRank - b.featuredRank).slice(0, 6),
+    []
+  );
+  const heroPeekProducts = useMemo(
+    () =>
+      ['nex-dock-modular', 'monolith-8k-bust']
+        .map((id) => PRODUCTS.find((p) => p.id === id))
+        .filter((p): p is Product => Boolean(p)),
+    []
+  );
+  const reviewTotal = useMemo(() => PRODUCTS.reduce((acc, p) => acc + p.reviewCount, 0), []);
+  const ratingAverage = useMemo(
+    () =>
+      PRODUCTS.reduce((acc, p) => acc + p.rating * p.reviewCount, 0) / Math.max(1, reviewTotal),
+    [reviewTotal]
+  );
+
+  function handleSelectCategory(id: CategoryId) {
+    setCategory(id);
+    setMaterialFilter('todos');
+    window.requestAnimationFrame(() => {
+      document.getElementById('catalogo')?.scrollIntoView({ behavior: 'smooth' });
+    });
+  }
+
+  function toggleWishlist(productId: string) {
+    setWishlist((prev) => {
+      const exists = prev.includes(productId);
+      const next = exists ? prev.filter((id) => id !== productId) : [...prev, productId];
+      notify(exists ? 'Removido dos favoritos.' : 'Peça salva nos seus favoritos.');
+      if (user) {
+        api.syncWishlist(next).catch(() => {});
+      }
+      return next;
+    });
+  }
+
+  function addConfiguredToCart(
+    product: Product,
+    color: FilamentColor,
+    size: ProductSize,
+    finish: PrintFinishOption,
+    quantity: number
+  ) {
+    const unitPrice = Math.max(39.9, product.price + size.priceDelta + finish.priceDelta);
+    const cartKey = `${product.id}__${color.id}__${size.id}__${finish.id}`;
+
+    setCart((prev) => {
+      const existing = prev.find((item) => item.cartKey === cartKey);
+      if (existing) {
+        return prev.map((item) =>
+          item.cartKey === cartKey
+            ? { ...item, quantity: item.quantity + quantity }
+            : item
+        );
+      }
+      return [
+        ...prev,
+        {
+          cartKey,
+          productId: product.id,
+          name: product.name,
+          image: product.image,
+          sku: product.sku,
+          unitPrice,
+          quantity,
+          colorName: color.name,
+          colorHex: color.hex,
+          sizeLabel: `${size.id} (${size.label.split(' ')[0]})`,
+          finishLabel: finish.layerHeight,
+          material: product.material,
+        },
+      ];
+    });
+    notify(`${product.name} (${color.name}) adicionado à sacola.`);
+  }
+
+  function quickAddProduct(product: Product, color: FilamentColor) {
+    const defaultSize = product.sizes[1] ?? product.sizes[0];
+    const defaultFinish = product.finishes[0];
+    addConfiguredToCart(product, color, defaultSize, defaultFinish, 1);
+  }
+
+  function addCustomQuoteItem(item: CartItem) {
+    setCart((prev) => [...prev, item]);
+    setCartOpen(true);
+    notify('Orçamento sob medida adicionado à sacola!');
+  }
+
+  function updateCartQty(cartKey: string, delta: number) {
+    setCart((prev) =>
+      prev
+        .map((item) =>
+          item.cartKey === cartKey
+            ? { ...item, quantity: item.quantity + delta }
+            : item
+        )
+        .filter((item) => item.quantity > 0)
+    );
+  }
+
+  function removeCartItem(cartKey: string) {
+    setCart((prev) => prev.filter((item) => item.cartKey !== cartKey));
+  }
+
+  function handleOpenTransparentCheckout(summary: TransparentCheckoutSummary) {
+    if (cart.length === 0) return;
+    setCheckoutSummary(summary);
+    setCartOpen(false);
+    navigateTo('/pagamento');
+  }
+
+  function handleMobileNav(tab: 'inicio' | 'loja' | 'sob-medida', anchor: string) {
+    setMobileTab(tab);
+    const el = document.querySelector(anchor);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth' });
+    }
+  }
+
+  return (
+    <>
+      {/* Camada de luz ambiente NEX3D para refração real do efeito Liquid Glass */}
+      <div className="ambient-glass-bg" aria-hidden="true">
+        <span className="ambient-orb ambient-orb--1" />
+        <span className="ambient-orb ambient-orb--2" />
+        <span className="ambient-orb ambient-orb--3" />
+      </div>
+
+      {route === '/pagamento' ? (
+        <TransparentCheckoutPage
+          user={user}
+          items={cart}
+          summary={
+            checkoutSummary ?? {
+              subtotal: cart.reduce((acc, i) => acc + i.unitPrice * i.quantity, 0),
+              couponCode: null,
+              couponDiscount: 0,
+              shipping: null,
+              cep: user?.cep || '',
+              total: cart.reduce((acc, i) => acc + i.unitPrice * i.quantity, 0),
+            }
+          }
+          onBackToStore={() => navigateTo('/')}
+          onPaymentApproved={(orderCode) => {
+            setCart([]);
+            window.history.pushState({}, '', `/pagamento-concluido?order_nsu=${encodeURIComponent(orderCode)}`);
+            setRoute('/pagamento-concluido');
+          }}
+          onNotify={notify}
+        />
+      ) : route === '/pagamento-concluido' ? (
+        <PaymentSuccessPage
+          user={user}
+          onNavigate={navigateTo}
+          onPaymentConfirmed={() => {
+            setCart([]);
+          }}
+        />
+      ) : route !== '/' ? (
+        <AccountPage
+          route={route}
+          user={user}
+          onNavigate={navigateTo}
+          onAuthSuccess={(loggedUser, serverWishlist) => {
+            setUser(loggedUser);
+            const merged = Array.from(new Set([...serverWishlist, ...wishlist]));
+            setWishlist(merged);
+            api.syncWishlist(merged).catch(() => {});
+          }}
+          onProfileUpdate={(updated) => setUser(updated)}
+          onLogout={() => setUser(null)}
+          onNotify={notify}
+        />
+      ) : (
+        <>
+      <Header
+        user={user}
+        cartCount={cartCount}
+        wishlistCount={wishlist.length}
+        onOpenCart={() => setCartOpen(true)}
+        onOpenSearch={() => setSearchOpen(true)}
+        onOpenWishlist={() => setWishlistOpen(true)}
+        onOpenAuth={() => navigateTo(user ? '/minha-conta' : '/entrar')}
+      />
+
+      <main>
+        <Hero
+          featuredProduct={PRODUCTS[0]}
+          peekProducts={heroPeekProducts}
+          ratingAverage={ratingAverage}
+          reviewTotal={reviewTotal}
+          onSelectFeatured={(p) => setActiveProduct({ product: p, color: p.colors[0] })}
+          onQuickAddFeatured={quickAddProduct}
+        />
+
+        <BestSellersRail
+          products={bestSellers}
+          onOpenProduct={(p) => setActiveProduct({ product: p, color: p.colors[0] })}
+          onQuickAdd={quickAddProduct}
+        />
+
+        <CategoryTiles products={PRODUCTS} onSelectCategory={handleSelectCategory} />
+
+        {/* Catálogo Principal */}
+        <section id="catalogo" className="section">
+          <div className="container">
+            <div className="section-header section-header--split">
+              <div>
+                <span className="mono-eyebrow">
+                  <span className="mono-eyebrow-dot" />
+                  COLEÇÃO AUTORAL NEX3D
+                </span>
+                <h2 className="section-heading" style={{ marginTop: 8 }}>
+                  Peças prontas para configurar em sua cor.
+                </h2>
+              </div>
+              <p className="section-subtitle">
+                Toque nos círculos de filamento para escolher a cor direto no card ou abra a ficha
+                técnica para selecionar escala e acabamento.
+              </p>
+            </div>
+
+            <div className="catalog-controls">
+              <div className="category-rail" role="tablist" aria-label="Categorias de produtos">
+                {CATEGORIES.map((cat) => {
+                  const active = category === cat.id;
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      className={`cat-pill ${active ? 'cat-pill--active' : ''}`}
+                      onClick={() => setCategory(cat.id)}
+                    >
+                      <span>{cat.label}</span>
+                      <span className="cat-pill__count">{cat.countLabel}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="catalog-filters-right">
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    fontSize: '0.78rem',
+                    color: 'var(--ink-muted)',
+                  }}
+                >
+                  <SlidersHorizontal size={14} />
+                </span>
+                <span className="select-wrap">
+                  <select
+                    className="filter-select"
+                    value={materialFilter}
+                    onChange={(e) => setMaterialFilter(e.target.value as MaterialCode | 'todos')}
+                    aria-label="Filtrar por material"
+                  >
+                    <option value="todos">Todos os Materiais</option>
+                    <option value="PLA+ Matte">PLA+ Matte</option>
+                    <option value="PETG Técnico">PETG Técnico</option>
+                    <option value="PETG-CF">PETG-CF Carbono</option>
+                    <option value="Resina 8K">Resina 8K</option>
+                  </select>
+                  <ChevronDown size={14} className="select-wrap__icon" aria-hidden="true" />
+                </span>
+
+                <span className="select-wrap">
+                  <select
+                    className="filter-select"
+                    value={sortBy}
+                    onChange={(e) => setSortBy(e.target.value as SortOption)}
+                    aria-label="Ordenar coleção"
+                  >
+                    <option value="featured">Destaques</option>
+                    <option value="price-asc">Menor Preço</option>
+                    <option value="price-desc">Maior Preço</option>
+                    <option value="newest">Lançamentos</option>
+                  </select>
+                  <ChevronDown size={14} className="select-wrap__icon" aria-hidden="true" />
+                </span>
+              </div>
+            </div>
+
+            {filteredProducts.length === 0 ? (
+              <div
+                style={{
+                  textAlign: 'center',
+                  padding: '56px 20px',
+                  background: 'var(--bg-surface)',
+                  borderRadius: 'var(--radius-xl)',
+                  border: '1px solid var(--border-subtle)',
+                }}
+              >
+                <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.15rem' }}>
+                  Nenhuma peça nesta combinação de filtros
+                </h3>
+                <p style={{ fontSize: '0.88rem', color: 'var(--ink-muted)', marginTop: 6 }}>
+                  Limpe o filtro de material ou explore toda a coleção NEX3D.
+                </p>
+                <button
+                  type="button"
+                  className="btn btn--primary btn--sm"
+                  style={{ marginTop: 16 }}
+                  onClick={() => {
+                    setCategory('todos');
+                    setMaterialFilter('todos');
+                  }}
+                >
+                  Mostrar Todas as Peças
+                </button>
+              </div>
+            ) : (
+              <div className="product-grid">
+                {filteredProducts.map((product, idx) => (
+                  <ProductCard
+                    key={product.id}
+                    product={product}
+                    index={idx}
+                    isWishlisted={wishlist.includes(product.id)}
+                    onToggleWishlist={toggleWishlist}
+                    onOpenDetails={(p, color) => setActiveProduct({ product: p, color })}
+                    onQuickAdd={quickAddProduct}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* Como funciona */}
+        <HowItWorks />
+
+        {/* Calculadora / Estúdio Sob Medida */}
+        <CustomQuoteStudio onAddCustomToCart={addCustomQuoteItem} />
+
+        {/* Laboratório & Engenharia de Materiais */}
+        <MaterialsAndLab />
+
+        {/* Avaliações & FAQ */}
+        <ReviewsAndFaq />
+
+        {/* Chamada final: sob medida + Instagram */}
+        <FinalCta mosaicImages={PRODUCTS.slice(1, 5).map((p) => p.image)} />
+      </main>
+
+      <Footer />
+
+      {/* Navegação Inferior Nativa Android */}
+      <MobileBottomNav
+        activeTab={mobileTab}
+        cartCount={cartCount}
+        user={user}
+        onNavigate={handleMobileNav}
+        onOpenCart={() => setCartOpen(true)}
+        onOpenAuth={() => navigateTo(user ? '/minha-conta' : '/entrar')}
+      />
+
+      {/* Modais e Drawers */}
+      <ProductModal
+        product={activeProduct?.product ?? null}
+        initialColor={activeProduct?.color}
+        isWishlisted={activeProduct ? wishlist.includes(activeProduct.product.id) : false}
+        onToggleWishlist={toggleWishlist}
+        onClose={() => setActiveProduct(null)}
+        onAddToCart={addConfiguredToCart}
+      />
+
+      <CartDrawer
+        open={cartOpen}
+        items={cart}
+        onClose={() => setCartOpen(false)}
+        onUpdateQty={updateCartQty}
+        onRemoveItem={removeCartItem}
+        onProceedCheckout={handleOpenTransparentCheckout}
+        onNotify={notify}
+      />
+
+      <SearchModal
+        open={searchOpen}
+        products={PRODUCTS}
+        onClose={() => setSearchOpen(false)}
+        onSelectProduct={(product, color) => setActiveProduct({ product, color })}
+      />
+
+      <WishlistModal
+        open={wishlistOpen}
+        products={wishlistedProducts}
+        onClose={() => setWishlistOpen(false)}
+        onRemove={toggleWishlist}
+        onSelectProduct={(product, color) => setActiveProduct({ product, color })}
+      />
+
+      <WelcomeCoupon enabled={route === '/'} onNotify={notify} />
+        </>
+      )}
+
+      {toastPresence.rendered && (
+        <div
+          className="toast liquid-glass"
+          data-state={toastPresence.phase}
+          role="status"
+          aria-live="polite"
+        >
+          <CheckCircle2 size={16} color="#22C55E" />
+          <span>{toastText}</span>
+        </div>
+      )}
+    </>
+  );
+}
+
+export default App;

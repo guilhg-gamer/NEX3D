@@ -1,0 +1,907 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  ArrowLeft,
+  CheckCircle2,
+  ChevronDown,
+  Copy,
+  CreditCard,
+  Landmark,
+  Loader2,
+  Lock,
+  QrCode,
+  ShieldCheck,
+  Sparkles,
+} from 'lucide-react';
+import { STORE_CONFIG } from '../data/storeConfig';
+import { hapticTap, spawnGlassRipple } from '../hooks/useAndroidUX';
+import { api, type UserProfile } from '../services/api';
+import type { CartItem, ShippingOption } from '../types';
+import { formatBRL, getPixPrice } from '../utils/format';
+
+export interface TransparentCheckoutSummary {
+  subtotal: number;
+  couponCode: string | null;
+  couponDiscount: number;
+  shipping: ShippingOption | null;
+  cep: string;
+  total: number;
+}
+
+interface TransparentCheckoutPageProps {
+  user: UserProfile | null;
+  items: CartItem[];
+  summary: TransparentCheckoutSummary;
+  onBackToStore: () => void;
+  onPaymentApproved: (orderCode: string) => void;
+  onNotify: (msg: string) => void;
+}
+
+type PaymentTab = 'pix' | 'credit' | 'debit';
+
+declare global {
+  interface Window {
+    MercadoPago?: new (publicKey: string, options?: { locale?: string }) => {
+      bricks: () => {
+        create: (
+          brickType: string,
+          containerId: string,
+          settings: Record<string, unknown>
+        ) => Promise<{ unmount: () => void }>;
+      };
+    };
+  }
+}
+
+function loadMercadoPagoSdk(): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (window.MercadoPago) return resolve();
+    const existing = document.querySelector('script[data-mp-sdk="true"]');
+    if (existing) {
+      existing.addEventListener('load', () => resolve());
+      existing.addEventListener('error', () => reject(new Error('Falha ao carregar SDK Mercado Pago.')));
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = 'https://sdk.mercadopago.com/js/v2';
+    script.async = true;
+    script.setAttribute('data-mp-sdk', 'true');
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error('Falha ao carregar SDK Mercado Pago.'));
+    document.head.appendChild(script);
+  });
+}
+
+function formatCardNumber(raw: string) {
+  return raw
+    .replace(/\D/g, '')
+    .slice(0, 16)
+    .replace(/(\d{4})(?=\d)/g, '$1 ');
+}
+
+function formatExpiry(raw: string) {
+  const d = raw.replace(/\D/g, '').slice(0, 4);
+  if (d.length <= 2) return d;
+  return `${d.slice(0, 2)}/${d.slice(2)}`;
+}
+
+function formatCpf(raw: string) {
+  const d = raw.replace(/\D/g, '').slice(0, 11);
+  if (d.length <= 3) return d;
+  if (d.length <= 6) return `${d.slice(0, 3)}.${d.slice(3)}`;
+  if (d.length <= 9) return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6)}`;
+  return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}`;
+}
+
+function detectBrand(cardDigits: string) {
+  if (/^4/.test(cardDigits)) return 'VISA';
+  if (/^(5[1-5]|2[2-7])/.test(cardDigits)) return 'MASTERCARD';
+  if (/^(4011|4312|4389|4514|4576|5041|5066|509|6277|6362|6363|650|6516|6550)/.test(cardDigits)) {
+    return 'ELO';
+  }
+  if (/^3[47]/.test(cardDigits)) return 'AMEX';
+  return 'CARTÃO';
+}
+
+export function TransparentCheckoutPage({
+  user,
+  items,
+  summary,
+  onBackToStore,
+  onPaymentApproved,
+  onNotify,
+}: TransparentCheckoutPageProps) {
+  const [tab, setTab] = useState<PaymentTab>('pix');
+  const [mpConfig, setMpConfig] = useState<{
+    configured: boolean;
+    publicKey: string | null;
+  } | null>(null);
+
+  // Estado Pix transparente
+  const [pixLoading, setPixLoading] = useState(false);
+  const [pixData, setPixData] = useState<{
+    orderCode: string;
+    qrCode: string;
+    qrCodeBase64: string;
+    demo: boolean;
+    total: number;
+  } | null>(null);
+  const [confirmingDemo, setConfirmingDemo] = useState(false);
+
+  // Estado Cartão (Crédito / Débito)
+  const [cardNumber, setCardNumber] = useState('');
+  const [cardHolder, setCardHolder] = useState(user?.name || '');
+  const [cardExpiry, setCardExpiry] = useState('');
+  const [cardCvv, setCardCvv] = useState('');
+  const [cardCpf, setCardCpf] = useState('');
+  const [installments, setInstallments] = useState(1);
+  const [cardSubmitting, setCardSubmitting] = useState(false);
+  const [brickLoading, setBrickLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const brickControllerRef = useRef<{ unmount: () => void } | null>(null);
+  const pixRequestedRef = useRef(false);
+
+  const discountedSub = Math.max(0, summary.subtotal - summary.couponDiscount);
+  const shippingCost = summary.shipping?.price ?? 0;
+  const cardTotal = Number((discountedSub + shippingCost).toFixed(2));
+  const pixTotal = Number((getPixPrice(discountedSub) + shippingCost).toFixed(2));
+  const activeTotal = tab === 'pix' ? pixTotal : cardTotal;
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+    api
+      .getPaymentConfig()
+      .then((cfg) => setMpConfig({ configured: cfg.configured, publicKey: cfg.publicKey }))
+      .catch(() => setMpConfig({ configured: false, publicKey: null }));
+  }, []);
+
+  // Gera o QR Code Pix automaticamente assim que abre na aba Pix!
+  const generatePix = useCallback(async () => {
+    if (items.length === 0) return;
+    setErrorMsg(null);
+    setPixLoading(true);
+    try {
+      const res = await api.createMpPixPayment({
+        cep: summary.cep,
+        subtotal: summary.subtotal,
+        discount: summary.couponDiscount + discountedSub * STORE_CONFIG.pixDiscountRate,
+        shipping: shippingCost,
+        total: pixTotal,
+        items,
+      });
+      sessionStorage.setItem('nex3d_pending_order', res.orderCode);
+      setPixData({
+        orderCode: res.orderCode,
+        qrCode: res.qrCode,
+        qrCodeBase64: res.qrCodeBase64,
+        demo: res.demo,
+        total: res.total,
+      });
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Erro ao gerar código Pix.');
+    } finally {
+      setPixLoading(false);
+    }
+  }, [items, summary, discountedSub, shippingCost, pixTotal]);
+
+  useEffect(() => {
+    if (
+      tab === 'pix' &&
+      !pixData &&
+      !pixLoading &&
+      !pixRequestedRef.current &&
+      items.length > 0 &&
+      mpConfig !== null
+    ) {
+      pixRequestedRef.current = true;
+      generatePix();
+    }
+  }, [tab, pixData, pixLoading, items.length, mpConfig, generatePix]);
+
+  // Polling automático de confirmação Pix a cada 3 segundos
+  useEffect(() => {
+    if (tab !== 'pix' || !pixData) return;
+    let cancelled = false;
+    const interval = window.setInterval(async () => {
+      if (cancelled) return;
+      try {
+        const st = await api.checkMpPaymentStatus(pixData.orderCode);
+        if (st.paid && !cancelled) {
+          window.clearInterval(interval);
+          hapticTap([14, 28, 18, 28, 22]);
+          onPaymentApproved(pixData.orderCode);
+        }
+      } catch {
+        // continua tentando
+      }
+    }, 3000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+    };
+  }, [tab, pixData, onPaymentApproved]);
+
+  // Monta o Payment Brick oficial do Mercado Pago (Crédito / Débito) quando MP_PUBLIC_KEY está configurada
+  useEffect(() => {
+    if ((tab !== 'credit' && tab !== 'debit') || !mpConfig?.configured || !mpConfig.publicKey) {
+      return;
+    }
+
+    let active = true;
+    setBrickLoading(true);
+    setErrorMsg(null);
+
+    const containerId = `mp-card-brick-${tab}`;
+
+    loadMercadoPagoSdk()
+      .then(async () => {
+        if (!active || !window.MercadoPago || !mpConfig.publicKey) return;
+        const container = document.getElementById(containerId);
+        if (container) container.innerHTML = '';
+
+        const mp = new window.MercadoPago(mpConfig.publicKey, { locale: 'pt-BR' });
+        const bricksBuilder = mp.bricks();
+
+        const controller = await bricksBuilder.create('payment', containerId, {
+          initialization: {
+            amount: cardTotal,
+            payer: {
+              email: user?.email || 'pedido@nex3d.com.br',
+            },
+          },
+          customization: {
+            visual: {
+              hideFormTitle: true,
+              style: {
+                theme: 'dark',
+                customVariables: {
+                  baseColor: '#0066FF',
+                  formBackgroundColor: '#0D1426',
+                  inputBackgroundColor: '#0A0F1E',
+                  textPrimaryColor: '#F8FAFC',
+                  textSecondaryColor: '#9EB0CF',
+                  borderRadiusMedium: '12px',
+                },
+              },
+            },
+            paymentMethods:
+              tab === 'credit'
+                ? {
+                    creditCard: 'all',
+                    maxInstallments: STORE_CONFIG.maxInstallments,
+                  }
+                : {
+                    debitCard: 'all',
+                    maxInstallments: 1,
+                  },
+          },
+          callbacks: {
+            onReady: () => {
+              if (active) setBrickLoading(false);
+            },
+            onSubmit: async ({ formData }: { formData: Record<string, unknown> }) => {
+              setErrorMsg(null);
+              try {
+                const res = await api.createMpCardPayment({
+                  cardType: tab === 'debit' ? 'debit' : 'credit',
+                  token: String(formData.token || ''),
+                  payment_method_id: String(formData.payment_method_id || ''),
+                  issuer_id: formData.issuer_id as string | number | undefined,
+                  installments: Number(formData.installments || 1),
+                  payer: formData.payer as { email?: string; identification?: { type: string; number: string } } | undefined,
+                  cep: summary.cep,
+                  subtotal: summary.subtotal,
+                  discount: summary.couponDiscount,
+                  shipping: shippingCost,
+                  total: cardTotal,
+                  items,
+                });
+                sessionStorage.setItem('nex3d_pending_order', res.orderCode);
+                hapticTap([14, 28, 18]);
+                onPaymentApproved(res.orderCode);
+              } catch (err) {
+                const msg = err instanceof Error ? err.message : 'Cartão recusado. Tente novamente.';
+                setErrorMsg(msg);
+                throw err;
+              }
+            },
+            onError: (err: unknown) => {
+              console.error('[MP Brick Error]', err);
+              if (!active) return;
+              setBrickLoading(false);
+              const errObj = err as { type?: string; message?: string; cause?: string } | null;
+              if (errObj?.type === 'critical') {
+                setErrorMsg(
+                  errObj.message ||
+                    'Não foi possível carregar o formulário de cartão. Verifique se as credenciais do Mercado Pago no .env estão ativas.'
+                );
+              }
+            },
+          },
+        });
+
+        if (active) {
+          brickControllerRef.current = controller;
+        } else {
+          controller.unmount();
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          setBrickLoading(false);
+          setErrorMsg(err instanceof Error ? err.message : 'Erro ao carregar formulário do cartão.');
+        }
+      });
+
+    return () => {
+      active = false;
+      if (brickControllerRef.current) {
+        try {
+          brickControllerRef.current.unmount();
+        } catch {
+          // ignora
+        }
+        brickControllerRef.current = null;
+      }
+    };
+  }, [tab, mpConfig, cardTotal, user?.email, summary, shippingCost, items, onPaymentApproved]);
+
+  async function handleCopyPix() {
+    if (!pixData?.qrCode) return;
+    hapticTap(10);
+    try {
+      await navigator.clipboard.writeText(pixData.qrCode);
+      onNotify('Código Pix Copia e Cola copiado!');
+    } catch {
+      onNotify('Selecione e copie o código Pix na tela.');
+    }
+  }
+
+  async function handleConfirmDemoPix() {
+    if (!pixData) return;
+    setConfirmingDemo(true);
+    try {
+      await api.confirmDemoPixPayment(pixData.orderCode);
+      hapticTap([14, 28, 18]);
+      onPaymentApproved(pixData.orderCode);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Erro ao confirmar demonstração.');
+    } finally {
+      setConfirmingDemo(false);
+    }
+  }
+
+  async function handleDemoCardSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setErrorMsg(null);
+    const digits = cardNumber.replace(/\D/g, '');
+    if (digits.length < 13) {
+      setErrorMsg('Digite um número de cartão válido.');
+      return;
+    }
+    if (cardExpiry.length < 5 || cardCvv.length < 3) {
+      setErrorMsg('Preencha validade (MM/AA) e código de segurança (CVV).');
+      return;
+    }
+    setCardSubmitting(true);
+    try {
+      const res = await api.createMpCardPayment({
+        cardType: tab === 'debit' ? 'debit' : 'credit',
+        installments: tab === 'debit' ? 1 : installments,
+        cep: summary.cep,
+        subtotal: summary.subtotal,
+        discount: summary.couponDiscount,
+        shipping: shippingCost,
+        total: cardTotal,
+        items,
+      });
+      sessionStorage.setItem('nex3d_pending_order', res.orderCode);
+      hapticTap([14, 28, 18]);
+      onPaymentApproved(res.orderCode);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Erro ao processar cartão.');
+    } finally {
+      setCardSubmitting(false);
+    }
+  }
+
+  const brandName = detectBrand(cardNumber.replace(/\D/g, ''));
+
+  return (
+    <div className="account-page">
+      <header className="account-page__topbar">
+        <div className="container account-page__topbar-inner">
+          <button
+            type="button"
+            className="btn btn--outline btn--sm ripple-host"
+            onClick={(e) => {
+              spawnGlassRipple(e);
+              hapticTap(8);
+              onBackToStore();
+            }}
+          >
+            <ArrowLeft size={16} />
+            Voltar para a loja
+          </button>
+
+          <span className="hud-chip liquid-glass-pill">
+            <Lock size={12} color="#22C55E" />
+            PAGAMENTO SEGURO
+          </span>
+        </div>
+      </header>
+
+      <main className="container checkout-page__main">
+        {items.length === 0 ? (
+          <div className="account-card liquid-glass-sheet" style={{ textAlign: 'center', marginInline: 'auto' }}>
+            <h1 className="account-card__title">Sua sacola está vazia</h1>
+            <p className="account-card__subtitle">
+              Adicione uma peça 3D na sacola para finalizar o pagamento aqui.
+            </p>
+            <button type="button" className="btn btn--primary" onClick={onBackToStore}>
+              Voltar ao catálogo
+            </button>
+          </div>
+        ) : (
+          <div className="checkout-grid">
+            {/* Coluna Principal: Escolha e Pague direto aqui sem sair do site */}
+            <div className="account-card liquid-glass-sheet anim-hero-in" style={{ maxWidth: 'none' }}>
+              <div className="account-card__head">
+                <div className="account-region-pill liquid-glass-pill">
+                  <ShieldCheck size={13} />
+                  <span>Pague direto aqui · Sem redirecionamento</span>
+                </div>
+                <h1 className="account-card__title">Como você quer pagar?</h1>
+              </div>
+
+              {mpConfig && !mpConfig.configured && (
+                <div className="mp-demo-banner">
+                  <Sparkles size={16} color="#00AEFF" style={{ flexShrink: 0, marginTop: 2 }} />
+                  <div>
+                    <strong>Modo Demonstração ativo:</strong> cole suas chaves{' '}
+                    <code>MP_PUBLIC_KEY</code> e <code>MP_ACCESS_TOKEN</code> do Mercado Pago no
+                    arquivo <code>.env</code> e reinicie o servidor para ativar cobranças reais em
+                    Pix, Crédito e Débito.
+                  </div>
+                </div>
+              )}
+
+              {/* 3 Abas: Pix / Crédito / Débito */}
+              <div className="pay-tabs liquid-glass-tile" role="tablist" aria-label="Forma de pagamento">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === 'pix'}
+                  className={`pay-tab ripple-host ${tab === 'pix' ? 'pay-tab--active' : ''}`}
+                  onClick={(e) => {
+                    spawnGlassRipple(e);
+                    hapticTap(8);
+                    setErrorMsg(null);
+                    setTab('pix');
+                  }}
+                >
+                  <QrCode size={18} />
+                  <span>Pix</span>
+                  <span className="pay-tab__badge">-5%</span>
+                </button>
+
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === 'credit'}
+                  className={`pay-tab ripple-host ${tab === 'credit' ? 'pay-tab--active' : ''}`}
+                  onClick={(e) => {
+                    spawnGlassRipple(e);
+                    hapticTap(8);
+                    setErrorMsg(null);
+                    setTab('credit');
+                  }}
+                >
+                  <CreditCard size={18} />
+                  <span>Crédito</span>
+                  <span className="pay-tab__sub">até 6x</span>
+                </button>
+
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === 'debit'}
+                  className={`pay-tab ripple-host ${tab === 'debit' ? 'pay-tab--active' : ''}`}
+                  onClick={(e) => {
+                    spawnGlassRipple(e);
+                    hapticTap(8);
+                    setErrorMsg(null);
+                    setTab('debit');
+                  }}
+                >
+                  <Landmark size={18} />
+                  <span>Débito</span>
+                  <span className="pay-tab__sub">na hora</span>
+                </button>
+              </div>
+
+              {errorMsg && (
+                <div className="auth-alert anim-fade-soft" role="alert">
+                  {errorMsg}
+                </div>
+              )}
+
+              {/* ABA 1: PIX DIRETO NA TELA */}
+              {tab === 'pix' && (
+                <div className="anim-fade-soft" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                  {pixLoading || (!pixData && !errorMsg) ? (
+                    <div style={{ textAlign: 'center', padding: '36px 12px', color: 'var(--ink-secondary)' }}>
+                      <Loader2 size={30} className="spin" color="#00AEFF" style={{ margin: '0 auto 12px' }} />
+                      <div>Gerando QR Code Pix instantâneo...</div>
+                    </div>
+                  ) : !pixData ? (
+                    <div className="pix-box liquid-glass-tile" style={{ textAlign: 'center', padding: '28px 20px' }}>
+                      <QrCode size={42} color="#00AEFF" strokeWidth={1.6} />
+                      <p style={{ fontSize: '0.86rem', color: 'var(--ink-secondary)', maxWidth: '42ch' }}>
+                        Não foi possível gerar o QR Code Pix agora. Confira o aviso acima ou tente
+                        novamente.
+                      </p>
+                      <button
+                        type="button"
+                        className="btn btn--primary btn--sm"
+                        onClick={() => {
+                          pixRequestedRef.current = true;
+                          generatePix();
+                        }}
+                      >
+                        Tentar gerar Pix novamente
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="pix-box liquid-glass-tile">
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', gap: 8 }}>
+                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.76rem', color: 'var(--nex-cyan)' }}>
+                          PEDIDO #{pixData.orderCode}
+                        </span>
+                        <span className="pix-live-pill">
+                          <span className="hud-chip__dot" />
+                          Aguardando Pix...
+                        </span>
+                      </div>
+
+                      <div className="pix-qr-frame">
+                        {pixData.qrCodeBase64 ? (
+                          <img
+                            src={`data:image/png;base64,${pixData.qrCodeBase64}`}
+                            alt="QR Code Pix NEX3D"
+                            style={{ width: 184, height: 184, objectFit: 'contain' }}
+                          />
+                        ) : (
+                          <QrCode size={160} color="#0A0F1E" strokeWidth={1.5} />
+                        )}
+                      </div>
+
+                      <div style={{ textAlign: 'center' }}>
+                        <div style={{ fontSize: '0.82rem', color: 'var(--ink-muted)' }}>
+                          Valor com 5% de desconto no Pix
+                        </div>
+                        <div style={{ fontFamily: 'var(--font-display)', fontSize: '1.7rem', fontWeight: 800, color: '#4ADE80' }}>
+                          {formatBRL(pixData.total)}
+                        </div>
+                      </div>
+
+                      <div className="pix-copy-code">{pixData.qrCode}</div>
+
+                      <button
+                        type="button"
+                        className="btn btn--primary btn--full ripple-host"
+                        style={{ minHeight: 50 }}
+                        onClick={(e) => {
+                          spawnGlassRipple(e);
+                          handleCopyPix();
+                        }}
+                      >
+                        <Copy size={17} />
+                        Copiar código Pix (Copia e Cola)
+                      </button>
+
+                      <p style={{ fontSize: '0.78rem', color: 'var(--ink-muted)', textAlign: 'center' }}>
+                        Abra o app do seu banco, escaneie ou cole o código acima. Assim que você pagar,
+                        esta página confirma automaticamente e libera o acompanhamento no WhatsApp!
+                      </p>
+
+                      {pixData.demo && (
+                        <button
+                          type="button"
+                          disabled={confirmingDemo}
+                          className="btn btn--whatsapp btn--full btn--sm"
+                          onClick={handleConfirmDemoPix}
+                        >
+                          {confirmingDemo ? (
+                            <>
+                              <Loader2 size={15} className="spin" />
+                              Confirmando...
+                            </>
+                          ) : (
+                            <>
+                              <CheckCircle2 size={16} />
+                              Simular pagamento Pix aprovado (Teste)
+                            </>
+                          )}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* ABA 2 & 3: CARTÃO DE CRÉDITO OU DÉBITO TRANSPARENTE */}
+              {(tab === 'credit' || tab === 'debit') && (
+                <div className="anim-fade-soft" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  {mpConfig?.configured ? (
+                    <div>
+                      {brickLoading && (
+                        <div style={{ textAlign: 'center', padding: 28, color: 'var(--ink-muted)' }}>
+                          <Loader2 size={24} className="spin" style={{ margin: '0 auto 8px' }} />
+                          Carregando pagamento seguro com cartão ({tab === 'credit' ? 'Crédito' : 'Débito'})...
+                        </div>
+                      )}
+                      <div key={tab} id={`mp-card-brick-${tab}`} />
+                    </div>
+                  ) : (
+                    <form onSubmit={handleDemoCardSubmit} className="account-form">
+                      {/* Prévia visual elegante do cartão */}
+                      <div className="virtual-card liquid-glass-tile">
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', color: 'var(--nex-cyan)' }}>
+                            {tab === 'credit' ? 'CARTÃO DE CRÉDITO' : 'CARTÃO DE DÉBITO'}
+                          </span>
+                          <strong style={{ fontFamily: 'var(--font-display)', fontSize: '0.82rem', letterSpacing: '0.08em' }}>
+                            {brandName}
+                          </strong>
+                        </div>
+                        <div style={{ fontFamily: 'var(--font-mono)', fontSize: '1.15rem', letterSpacing: '0.14em', margin: '14px 0' }}>
+                          {cardNumber || '•••• •••• •••• ••••'}
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.74rem', color: 'var(--ink-secondary)' }}>
+                          <span style={{ textTransform: 'uppercase' }}>{cardHolder || 'NOME NO CARTÃO'}</span>
+                          <span style={{ fontFamily: 'var(--font-mono)' }}>{cardExpiry || 'MM/AA'}</span>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="auth-label" htmlFor="card-num">
+                          Número do cartão ({tab === 'credit' ? 'Crédito' : 'Débito'})
+                        </label>
+                        <input
+                          id="card-num"
+                          required
+                          type="text"
+                          inputMode="numeric"
+                          autoComplete="cc-number"
+                          className="text-input"
+                          placeholder="0000 0000 0000 0000"
+                          value={cardNumber}
+                          onChange={(e) => setCardNumber(formatCardNumber(e.target.value))}
+                        />
+                      </div>
+
+                      <div>
+                        <label className="auth-label" htmlFor="card-holder">
+                          Nome impresso no cartão
+                        </label>
+                        <input
+                          id="card-holder"
+                          required
+                          type="text"
+                          autoComplete="cc-name"
+                          className="text-input"
+                          placeholder="Como está no cartão"
+                          value={cardHolder}
+                          onChange={(e) => setCardHolder(e.target.value)}
+                        />
+                      </div>
+
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                        <div>
+                          <label className="auth-label" htmlFor="card-exp">
+                            Validade
+                          </label>
+                          <input
+                            id="card-exp"
+                            required
+                            type="text"
+                            inputMode="numeric"
+                            autoComplete="cc-exp"
+                            className="text-input"
+                            placeholder="MM/AA"
+                            value={cardExpiry}
+                            onChange={(e) => setCardExpiry(formatExpiry(e.target.value))}
+                          />
+                        </div>
+                        <div>
+                          <label className="auth-label" htmlFor="card-cvv">
+                            CVV
+                          </label>
+                          <input
+                            id="card-cvv"
+                            required
+                            type="text"
+                            inputMode="numeric"
+                            maxLength={4}
+                            autoComplete="cc-csc"
+                            className="text-input"
+                            placeholder="123"
+                            value={cardCvv}
+                            onChange={(e) => setCardCvv(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                          />
+                        </div>
+                      </div>
+
+                      <div className={tab === 'credit' ? 'checkout-card-row' : 'checkout-card-row checkout-card-row--single'}>
+                        <div>
+                          <label className="auth-label" htmlFor="card-cpf">
+                            CPF do titular
+                          </label>
+                          <input
+                            id="card-cpf"
+                            required
+                            type="text"
+                            inputMode="numeric"
+                            className="text-input"
+                            placeholder="000.000.000-00"
+                            value={cardCpf}
+                            onChange={(e) => setCardCpf(formatCpf(e.target.value))}
+                          />
+                        </div>
+
+                        {tab === 'credit' && (
+                          <div>
+                            <label className="auth-label" htmlFor="card-inst">
+                              Parcelas
+                            </label>
+                            <div className="select-wrap" style={{ width: '100%' }}>
+                              <select
+                                id="card-inst"
+                                className="text-input select-input"
+                                style={{ width: '100%', paddingRight: 34 }}
+                                value={installments}
+                                onChange={(e) => setInstallments(Number(e.target.value))}
+                              >
+                                {[1, 2, 3, 4, 5, 6].map((n) => (
+                                  <option key={n} value={n}>
+                                    {n}x de {formatBRL(cardTotal / n)} sem juros
+                                  </option>
+                                ))}
+                              </select>
+                              <ChevronDown size={15} className="select-wrap__icon" />
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={cardSubmitting}
+                        className="btn btn--primary btn--full ripple-host"
+                        style={{ minHeight: 52, marginTop: 4 }}
+                        onClick={(e) => spawnGlassRipple(e)}
+                      >
+                        {cardSubmitting ? (
+                          <>
+                            <Loader2 size={17} className="spin" />
+                            Processando pagamento...
+                          </>
+                        ) : (
+                          <>
+                            <Lock size={16} />
+                            Pagar {formatBRL(cardTotal)} no {tab === 'credit' ? 'Crédito' : 'Débito'}
+                          </>
+                        )}
+                      </button>
+                    </form>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Coluna Resumo do Pedido */}
+            <aside className="account-card liquid-glass-card checkout-summary-card">
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '1.05rem', fontWeight: 700 }}>
+                  Resumo do pedido
+                </h2>
+                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', color: 'var(--nex-cyan)' }}>
+                  {items.reduce((a, b) => a + b.quantity, 0)} item(ns)
+                </span>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {items.map((item) => (
+                  <div
+                    key={item.cartKey}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 10,
+                      paddingBottom: 10,
+                      borderBottom: '1px solid var(--border-subtle)',
+                    }}
+                  >
+                    <img
+                      src={item.image}
+                      alt={item.name}
+                      style={{
+                        width: 50,
+                        height: 50,
+                        borderRadius: 10,
+                        objectFit: 'cover',
+                        background: 'var(--bg-studio)',
+                        flexShrink: 0,
+                      }}
+                    />
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontSize: '0.84rem', fontWeight: 700, lineHeight: 1.25 }}>
+                        {item.quantity}x {item.name}
+                      </div>
+                      <div style={{ fontSize: '0.72rem', color: 'var(--ink-muted)' }}>
+                        {item.colorName} · {item.sizeLabel}
+                      </div>
+                    </div>
+                    <strong style={{ fontSize: '0.84rem', whiteSpace: 'nowrap' }}>
+                      {formatBRL(item.unitPrice * item.quantity)}
+                    </strong>
+                  </div>
+                ))}
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: '0.84rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--ink-secondary)' }}>
+                  <span>Subtotal</span>
+                  <span>{formatBRL(summary.subtotal)}</span>
+                </div>
+                {summary.couponDiscount > 0 && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--success)' }}>
+                    <span>Cupom ({summary.couponCode})</span>
+                    <span>−{formatBRL(summary.couponDiscount)}</span>
+                  </div>
+                )}
+                {tab === 'pix' && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--success)' }}>
+                    <span>Desconto Pix (5%)</span>
+                    <span>−{formatBRL(discountedSub * STORE_CONFIG.pixDiscountRate)}</span>
+                  </div>
+                )}
+                {shippingCost > 0 && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--ink-secondary)' }}>
+                    <span>Entrega São Luís — MA</span>
+                    <span>{formatBRL(shippingCost)}</span>
+                  </div>
+                )}
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'baseline',
+                    paddingTop: 10,
+                    marginTop: 4,
+                    borderTop: '1px solid var(--border-subtle)',
+                  }}
+                >
+                  <strong>Total</strong>
+                  <strong
+                    key={activeTotal}
+                    className="anim-fade-soft"
+                    style={{ fontFamily: 'var(--font-display)', fontSize: '1.35rem', color: tab === 'pix' ? '#4ADE80' : '#FFFFFF' }}
+                  >
+                    {formatBRL(activeTotal)}
+                  </strong>
+                </div>
+              </div>
+
+              <div className="account-slz-note">
+                Produção e entrega exclusiva em <strong>São Luís — MA</strong>. Assim que o pagamento
+                for aprovado, você acompanha tudo pelo WhatsApp!
+              </div>
+            </aside>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}

@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+server/nex3d.db
+server/nex3d.db-shm
+server/nex3d.db-wal
+*.tsbuildinfo
+.DS_Store
+Thumbs.db

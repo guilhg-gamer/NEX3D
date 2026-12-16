@@ -1,0 +1,1428 @@
+import http from 'node:http';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { DatabaseSync } from 'node:sqlite';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const ROOT_DIR = path.resolve(__dirname, '..');
+
+// Carrega variáveis do arquivo .env na raiz (sem dependências externas)
+function loadEnvFile() {
+  const envPath = path.join(ROOT_DIR, '.env');
+  if (!fs.existsSync(envPath)) return;
+  const lines = fs.readFileSync(envPath, 'utf8').split(/\r?\n/);
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) continue;
+    const eq = line.indexOf('=');
+    if (eq === -1) continue;
+    const key = line.slice(0, eq).trim();
+    let val = line.slice(eq + 1).trim();
+    if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+      val = val.slice(1, -1);
+    }
+    if (key && !(key in process.env)) {
+      process.env[key] = val;
+    }
+  }
+}
+loadEnvFile();
+
+const PORT = Number(process.env.PORT || 3001);
+const DB_PATH = process.env.DB_PATH
+  ? path.resolve(process.env.DB_PATH)
+  : path.join(__dirname, 'nex3d.db');
+const DIST_DIR = path.join(ROOT_DIR, 'dist');
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+  '.woff': 'font/woff',
+  '.txt': 'text/plain; charset=utf-8',
+};
+const SESSION_COOKIE = 'nex3d_session';
+const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 30; // 30 dias
+const MP_PUBLIC_KEY = (process.env.MP_PUBLIC_KEY || '').trim();
+const MP_ACCESS_TOKEN = (process.env.MP_ACCESS_TOKEN || '').trim();
+const MP_API_BASE = 'https://api.mercadopago.com';
+const INFINITEPAY_HANDLE = process.env.INFINITEPAY_HANDLE || 'nex3d_store';
+const INFINITEPAY_LINKS_URL = 'https://api.infinitepay.io/invoices/public/checkout/links';
+const INFINITEPAY_CHECK_URL = 'https://api.infinitepay.io/invoices/public/checkout/payment_check';
+const PUBLIC_SITE_URL = (process.env.PUBLIC_SITE_URL || '').replace(/\/+$/, '');
+const CUSTOM_WEBHOOK_URL = (process.env.INFINITEPAY_WEBHOOK_URL || '').trim();
+
+fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
+const db = new DatabaseSync(DB_PATH);
+
+db.exec(`
+  PRAGMA journal_mode = WAL;
+  PRAGMA foreign_keys = ON;
+
+  CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    age INTEGER,
+    email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    phone TEXT DEFAULT '',
+    neighborhood TEXT DEFAULT '',
+    cep TEXT DEFAULT '',
+    city TEXT DEFAULT 'São Luís — MA',
+    address TEXT DEFAULT '',
+    password_hash TEXT NOT NULL,
+    password_salt TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS sessions (
+    token TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    expires_at INTEGER NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+
+  CREATE TABLE IF NOT EXISTS orders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_code TEXT NOT NULL UNIQUE,
+    user_id INTEGER,
+    customer_name TEXT NOT NULL,
+    customer_phone TEXT NOT NULL,
+    customer_email TEXT DEFAULT '',
+    cep TEXT DEFAULT '',
+    city TEXT DEFAULT '',
+    address TEXT DEFAULT '',
+    payment_method TEXT NOT NULL,
+    subtotal REAL NOT NULL,
+    discount REAL NOT NULL DEFAULT 0,
+    shipping REAL NOT NULL DEFAULT 0,
+    total REAL NOT NULL,
+    status TEXT NOT NULL DEFAULT 'Em fila de impressão',
+    items_json TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS wishlist (
+    user_id INTEGER NOT NULL,
+    product_id TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (user_id, product_id),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+`);
+
+// Migração segura caso o banco nex3d.db já exista sem as colunas novas
+const existingCols = new Set(db.prepare('PRAGMA table_info(users)').all().map((c) => c.name));
+if (!existingCols.has('age')) {
+  db.exec('ALTER TABLE users ADD COLUMN age INTEGER');
+}
+if (!existingCols.has('neighborhood')) {
+  db.exec("ALTER TABLE users ADD COLUMN neighborhood TEXT DEFAULT ''");
+}
+
+const existingOrderCols = new Set(db.prepare('PRAGMA table_info(orders)').all().map((c) => c.name));
+const orderMigrations = [
+  ['neighborhood', "TEXT DEFAULT ''"],
+  ['payment_status', "TEXT NOT NULL DEFAULT 'pending'"],
+  ['checkout_url', "TEXT DEFAULT ''"],
+  ['invoice_slug', "TEXT DEFAULT ''"],
+  ['transaction_nsu', "TEXT DEFAULT ''"],
+  ['capture_method', "TEXT DEFAULT ''"],
+  ['receipt_url', "TEXT DEFAULT ''"],
+  ['paid_amount', 'INTEGER DEFAULT 0'],
+  ['paid_at', 'TEXT'],
+  ['mp_payment_id', "TEXT DEFAULT ''"],
+  ['pix_qr_code', "TEXT DEFAULT ''"],
+  ['pix_qr_base64', "TEXT DEFAULT ''"],
+];
+for (const [col, def] of orderMigrations) {
+  if (!existingOrderCols.has(col)) {
+    db.exec(`ALTER TABLE orders ADD COLUMN ${col} ${def}`);
+  }
+}
+
+function formatOrderRow(r) {
+  if (!r) return null;
+  return {
+    id: r.id,
+    orderCode: r.order_code,
+    customerName: r.customer_name,
+    customerPhone: r.customer_phone,
+    customerEmail: r.customer_email || '',
+    neighborhood: r.neighborhood || '',
+    cep: r.cep || '',
+    city: r.city || 'São Luís — MA',
+    address: r.address || '',
+    paymentMethod: r.capture_method || r.payment_method,
+    paymentStatus: r.payment_status || 'pending',
+    checkoutUrl: r.checkout_url || '',
+    invoiceSlug: r.invoice_slug || '',
+    transactionNsu: r.transaction_nsu || '',
+    receiptUrl: r.receipt_url || '',
+    paidAmount: r.paid_amount || 0,
+    paidAt: r.paid_at || null,
+    subtotal: r.subtotal,
+    discount: r.discount,
+    shipping: r.shipping,
+    total: r.total,
+    status: r.status,
+    items: JSON.parse(r.items_json || '[]'),
+    createdAt: r.created_at,
+  };
+}
+
+function formatBrazilPhoneE164(raw) {
+  const digits = String(raw || '').replace(/\D/g, '');
+  if (digits.length === 13 && digits.startsWith('55')) return `+${digits}`;
+  if (digits.length === 12 && digits.startsWith('55')) return `+${digits}`;
+  if (digits.length === 11 || digits.length === 10) return `+55${digits}`;
+  return '+5598999999999';
+}
+
+function splitStreetAndNumber(rawAddress) {
+  const text = String(rawAddress || '').trim();
+  if (!text) return { street: 'Av. Colares Moreira', number: '100', complement: 'Combinar no WhatsApp' };
+  const match = text.match(/^(.*?)[,\s-]+(?:n[º°o.]*\s*)?(\d+[A-Za-z]?)\b(.*)$/i);
+  if (match && match[1].trim()) {
+    return {
+      street: match[1].trim(),
+      number: match[2].trim(),
+      complement: (match[3] || '').replace(/^[\s,-]+/, '').trim() || 'São Luís - MA',
+    };
+  }
+  return { street: text, number: '1', complement: 'São Luís - MA' };
+}
+
+function formatCleanCep(rawCep) {
+  const digits = String(rawCep || '').replace(/\D/g, '');
+  return digits.length === 8 ? digits : '65075441';
+}
+
+function resolveSiteOrigin(req) {
+  if (PUBLIC_SITE_URL) return PUBLIC_SITE_URL;
+  const originHeader = String(req.headers.origin || '').replace(/\/+$/, '');
+  if (originHeader && /^https?:\/\//i.test(originHeader)) return originHeader;
+  const proto = String(req.headers['x-forwarded-proto'] || 'http').split(',')[0].trim();
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || 'localhost:5173');
+  return `${proto}://${host}`;
+}
+
+async function checkInfinitePayStatus({ orderNsu, transactionNsu, slug }) {
+  const payload = {
+    handle: INFINITEPAY_HANDLE,
+    order_nsu: orderNsu,
+    transaction_nsu: transactionNsu,
+    slug,
+  };
+  const resp = await fetch(INFINITEPAY_CHECK_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = await resp.json().catch(() => ({}));
+  return { ok: resp.ok, status: resp.status, data };
+}
+
+function markOrderPaid(orderCode, details = {}) {
+  const existing = db.prepare('SELECT * FROM orders WHERE order_code = ?').get(orderCode);
+  if (!existing) return null;
+
+  db.prepare(
+    `UPDATE orders
+     SET payment_status = 'paid',
+         status = 'Pagamento confirmado · Em produção',
+         transaction_nsu = CASE WHEN ? != '' THEN ? ELSE transaction_nsu END,
+         invoice_slug = CASE WHEN ? != '' THEN ? ELSE invoice_slug END,
+         capture_method = CASE WHEN ? != '' THEN ? ELSE capture_method END,
+         receipt_url = CASE WHEN ? != '' THEN ? ELSE receipt_url END,
+         paid_amount = CASE WHEN ? > 0 THEN ? ELSE paid_amount END,
+         paid_at = COALESCE(paid_at, datetime('now'))
+     WHERE order_code = ?`
+  ).run(
+    String(details.transactionNsu || ''),
+    String(details.transactionNsu || ''),
+    String(details.invoiceSlug || ''),
+    String(details.invoiceSlug || ''),
+    String(details.captureMethod || ''),
+    String(details.captureMethod || ''),
+    String(details.receiptUrl || ''),
+    String(details.receiptUrl || ''),
+    Number(details.paidAmount || 0),
+    Number(details.paidAmount || 0),
+    orderCode
+  );
+
+  return formatOrderRow(db.prepare('SELECT * FROM orders WHERE order_code = ?').get(orderCode));
+}
+
+function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
+  const hash = crypto.scryptSync(password, salt, 64).toString('hex');
+  return { hash, salt };
+}
+
+function verifyPassword(password, expectedHash, salt) {
+  const derived = crypto.scryptSync(password, salt, 64);
+  const expectedBuf = Buffer.from(expectedHash, 'hex');
+  if (derived.length !== expectedBuf.length) return false;
+  return crypto.timingSafeEqual(derived, expectedBuf);
+}
+
+function sanitizeUser(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    name: row.name,
+    age: row.age ?? null,
+    email: row.email,
+    phone: row.phone || '',
+    neighborhood: row.neighborhood || '',
+    cep: row.cep || '',
+    city: row.city || 'São Luís — MA',
+    address: row.address || '',
+    createdAt: row.created_at,
+  };
+}
+
+function parseCookies(req) {
+  const raw = req.headers.cookie || '';
+  const map = {};
+  for (const part of raw.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx > -1) {
+      const k = part.slice(0, idx).trim();
+      const v = decodeURIComponent(part.slice(idx + 1).trim());
+      map[k] = v;
+    }
+  }
+  return map;
+}
+
+function getAuthenticatedUser(req) {
+  const cookies = parseCookies(req);
+  const token = cookies[SESSION_COOKIE];
+  if (!token) return null;
+
+  const row = db
+    .prepare(
+      `SELECT u.*, s.expires_at
+       FROM sessions s
+       JOIN users u ON u.id = s.user_id
+       WHERE s.token = ?`
+    )
+    .get(token);
+
+  if (!row) return null;
+  if (Number(row.expires_at) < Date.now()) {
+    db.prepare('DELETE FROM sessions WHERE token = ?').run(token);
+    return null;
+  }
+  return { user: sanitizeUser(row), token };
+}
+
+function createSession(userId) {
+  const token = crypto.randomBytes(32).toString('hex');
+  const expiresAt = Date.now() + SESSION_TTL_MS;
+  db.prepare('INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)').run(
+    token,
+    userId,
+    expiresAt
+  );
+  return { token, expiresAt };
+}
+
+function isHttpsRequest(req) {
+  const proto = String(req?.headers?.['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+  return proto === 'https' || Boolean(req?.socket?.encrypted);
+}
+
+function setSessionCookie(res, token, req) {
+  const maxAge = Math.floor(SESSION_TTL_MS / 1000);
+  const secure = isHttpsRequest(req) ? '; Secure' : '';
+  res.setHeader(
+    'Set-Cookie',
+    `${SESSION_COOKIE}=${encodeURIComponent(token)}; HttpOnly; Path=/; Max-Age=${maxAge}; SameSite=Lax${secure}`
+  );
+}
+
+function clearSessionCookie(res, req) {
+  const secure = isHttpsRequest(req) ? '; Secure' : '';
+  res.setHeader(
+    'Set-Cookie',
+    `${SESSION_COOKIE}=; HttpOnly; Path=/; Max-Age=0; SameSite=Lax${secure}`
+  );
+}
+
+function sendJson(res, status, payload) {
+  const body = JSON.stringify(payload);
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+  });
+  res.end(body);
+}
+
+function readJsonBody(req) {
+  return new Promise((resolve, reject) => {
+    let data = '';
+    req.on('data', (chunk) => {
+      data += chunk;
+      if (data.length > 1024 * 1024) {
+        reject(new Error('Payload muito grande.'));
+        req.destroy();
+      }
+    });
+    req.on('end', () => {
+      if (!data.trim()) return resolve({});
+      try {
+        resolve(JSON.parse(data));
+      } catch {
+        reject(new Error('JSON inválido.'));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+function getWishlistForUser(userId) {
+  const rows = db
+    .prepare('SELECT product_id FROM wishlist WHERE user_id = ? ORDER BY created_at DESC')
+    .all(userId);
+  return rows.map((r) => r.product_id);
+}
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+  const pathname = url.pathname;
+  const method = req.method || 'GET';
+
+  try {
+    // Health check
+    if (method === 'GET' && pathname === '/api/health') {
+      const usersCount = db.prepare('SELECT COUNT(*) AS c FROM users').get().c;
+      const ordersCount = db.prepare('SELECT COUNT(*) AS c FROM orders').get().c;
+      return sendJson(res, 200, {
+        ok: true,
+        database: 'sqlite',
+        dbFile: 'server/nex3d.db',
+        mpConfigured: Boolean(MP_PUBLIC_KEY && MP_ACCESS_TOKEN),
+        usersCount,
+        ordersCount,
+      });
+    }
+
+    // Configuração pública do Checkout Transparente (Mercado Pago)
+    if (method === 'GET' && pathname === '/api/payments/config') {
+      return sendJson(res, 200, {
+        provider: 'mercadopago',
+        configured: Boolean(MP_PUBLIC_KEY && MP_ACCESS_TOKEN),
+        publicKey: MP_PUBLIC_KEY || null,
+        supports: {
+          pix: true,
+          creditCard: true,
+          debitCard: true,
+        },
+      });
+    }
+
+    // Checkout Transparente — PIX Direto (Mercado Pago v1/payments ou Modo Demo local)
+    if (method === 'POST' && pathname === '/api/payments/mp/pix') {
+      const auth = getAuthenticatedUser(req);
+      const body = await readJsonBody(req);
+      const items = Array.isArray(body.items) ? body.items : [];
+      if (items.length === 0) {
+        return sendJson(res, 400, { error: 'Sua sacola está vazia.' });
+      }
+
+      const subtotal = Number(body.subtotal || 0);
+      const discount = Number(body.discount || 0);
+      const shipping = Number(body.shipping || 0);
+      const total = Number(Number(body.total || 0).toFixed(2));
+      const customerName = String(body.customerName || auth?.user.name || 'Cliente NEX3D').trim();
+      const customerPhone = String(body.customerPhone || auth?.user.phone || '').trim();
+      const customerEmail = String(body.customerEmail || auth?.user.email || 'pedido@nex3d.com.br').trim();
+      const neighborhood = String(body.neighborhood || auth?.user.neighborhood || '').trim();
+      const cep = String(body.cep || auth?.user.cep || '').trim();
+      const address = String(body.address || auth?.user.address || '').trim();
+      const orderCode = `NX-${new Date().getFullYear()}-${crypto.randomInt(100000, 999999)}`;
+
+      // Se as credenciais reais do Mercado Pago estiverem configuradas no .env:
+      if (MP_ACCESS_TOKEN) {
+        const siteOrigin = resolveSiteOrigin(req);
+        const webhookUrl = siteOrigin.startsWith('https://')
+          ? `${siteOrigin}/api/webhooks/mercadopago`
+          : undefined;
+
+        const nameParts = customerName.split(/\s+/);
+        const firstName = nameParts[0] || 'Cliente';
+        const lastName = nameParts.slice(1).join(' ') || 'NEX3D';
+
+        const mpBody = {
+          transaction_amount: total,
+          description: `NEX3D Pedido #${orderCode} (${items.length} ${items.length === 1 ? 'item' : 'itens'})`,
+          payment_method_id: 'pix',
+          external_reference: orderCode,
+          payer: {
+            email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)
+              ? customerEmail
+              : 'pedido@nex3d.com.br',
+            first_name: firstName,
+            last_name: lastName,
+          },
+          ...(webhookUrl ? { notification_url: webhookUrl } : {}),
+        };
+
+        const mpResp = await fetch(`${MP_API_BASE}/v1/payments`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${MP_ACCESS_TOKEN}`,
+            'X-Idempotency-Key': orderCode,
+          },
+          body: JSON.stringify(mpBody),
+        });
+        const mpData = await mpResp.json().catch(() => ({}));
+        if (!mpResp.ok || !mpData.id) {
+          console.error('[Mercado Pago Pix Error]', mpResp.status, mpData);
+          const rawMsg = String(mpData.message || '');
+          const isUnauthLive =
+            mpResp.status === 401 ||
+            rawMsg.toLowerCase().includes('unauthorized use of live credentials');
+          const isNoPixKey =
+            rawMsg.toLowerCase().includes('without key enabled for qr') ||
+            rawMsg.toLowerCase().includes('pix');
+          const friendlyMsg = isUnauthLive
+            ? 'As credenciais do Mercado Pago no .env são de uma Conta de Teste/não ativada para Pix. No painel do Mercado Pago Developers, abra "Credenciais de produção" (ative-as) da sua conta principal e cole no .env.'
+            : isNoPixKey
+            ? 'Cadastre e ative uma chave Pix na sua conta do Mercado Pago para gerar QR Codes Pix.'
+            : rawMsg || 'Erro ao gerar Pix no Mercado Pago. Verifique seu Access Token.';
+          return sendJson(res, isUnauthLive ? 401 : 502, {
+            error: friendlyMsg,
+          });
+        }
+
+        const txData = mpData.point_of_interaction?.transaction_data || {};
+        const qrCode = String(txData.qr_code || '');
+        const qrBase64 = String(txData.qr_code_base64 || '');
+        const ticketUrl = String(txData.ticket_url || '');
+
+        db.prepare(
+          `INSERT INTO orders
+            (order_code, user_id, customer_name, customer_phone, customer_email, neighborhood, cep, city, address, payment_method, payment_status, capture_method, mp_payment_id, pix_qr_code, pix_qr_base64, receipt_url, subtotal, discount, shipping, total, status, items_json)
+           VALUES (?, ?, ?, ?, ?, ?, ?, 'São Luís — MA', ?, 'mercadopago', 'pending', 'pix', ?, ?, ?, ?, ?, ?, ?, ?, 'Aguardando pagamento Pix', ?)`
+        ).run(
+          orderCode,
+          auth ? auth.user.id : null,
+          customerName,
+          customerPhone,
+          customerEmail,
+          neighborhood,
+          cep,
+          address,
+          String(mpData.id),
+          qrCode,
+          qrBase64,
+          ticketUrl,
+          subtotal,
+          discount,
+          shipping,
+          total,
+          JSON.stringify(items)
+        );
+
+        return sendJson(res, 201, {
+          ok: true,
+          demo: false,
+          orderCode,
+          paymentId: String(mpData.id),
+          qrCode,
+          qrCodeBase64: qrBase64,
+          ticketUrl,
+          total,
+        });
+      }
+
+      // Modo Demonstração (enquanto MP_ACCESS_TOKEN ainda não foi colado no .env)
+      const demoQrCode = `00020126580014br.gov.bcb.pix0136nex3d-demo-${orderCode}5204000053039865406${total.toFixed(
+        2
+      )}5802BR5915NEX3D SAO LUIS6008SAO LUIS62120508${orderCode}6304NEX3`;
+
+      db.prepare(
+        `INSERT INTO orders
+          (order_code, user_id, customer_name, customer_phone, customer_email, neighborhood, cep, city, address, payment_method, payment_status, capture_method, mp_payment_id, pix_qr_code, subtotal, discount, shipping, total, status, items_json)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'São Luís — MA', ?, 'mercadopago_demo', 'pending', 'pix', ?, ?, ?, ?, ?, ?, 'Aguardando pagamento Pix (Demo)', ?)`
+      ).run(
+        orderCode,
+        auth ? auth.user.id : null,
+        customerName,
+        customerPhone,
+        customerEmail,
+        neighborhood,
+        cep,
+        address,
+        `DEMO-${orderCode}`,
+        demoQrCode,
+        subtotal,
+        discount,
+        shipping,
+        total,
+        JSON.stringify(items)
+      );
+
+      return sendJson(res, 201, {
+        ok: true,
+        demo: true,
+        orderCode,
+        paymentId: `DEMO-${orderCode}`,
+        qrCode: demoQrCode,
+        qrCodeBase64: '',
+        ticketUrl: '',
+        total,
+      });
+    }
+
+    // Checkout Transparente — Cartão de Crédito ou Débito (Mercado Pago SDK v2 Token ou Demo)
+    if (method === 'POST' && pathname === '/api/payments/mp/card') {
+      const auth = getAuthenticatedUser(req);
+      const body = await readJsonBody(req);
+      const items = Array.isArray(body.items) ? body.items : [];
+      if (items.length === 0) {
+        return sendJson(res, 400, { error: 'Sua sacola está vazia.' });
+      }
+
+      const cardType = body.cardType === 'debit' ? 'debit_card' : 'credit_card';
+      const subtotal = Number(body.subtotal || 0);
+      const discount = Number(body.discount || 0);
+      const shipping = Number(body.shipping || 0);
+      const total = Number(Number(body.total || 0).toFixed(2));
+      const customerName = String(body.customerName || auth?.user.name || 'Cliente NEX3D').trim();
+      const customerPhone = String(body.customerPhone || auth?.user.phone || '').trim();
+      const customerEmail = String(
+        body.payer?.email || body.customerEmail || auth?.user.email || 'pedido@nex3d.com.br'
+      ).trim();
+      const neighborhood = String(body.neighborhood || auth?.user.neighborhood || '').trim();
+      const cep = String(body.cep || auth?.user.cep || '').trim();
+      const address = String(body.address || auth?.user.address || '').trim();
+      const orderCode = `NX-${new Date().getFullYear()}-${crypto.randomInt(100000, 999999)}`;
+
+      if (MP_ACCESS_TOKEN) {
+        const token = String(body.token || '').trim();
+        const paymentMethodId = String(body.payment_method_id || '').trim();
+        const installments = cardType === 'debit_card' ? 1 : Math.max(1, Number(body.installments || 1));
+
+        if (!token || !paymentMethodId) {
+          return sendJson(res, 400, { error: 'Dados do cartão não foram tokenizados corretamente.' });
+        }
+
+        const siteOrigin = resolveSiteOrigin(req);
+        const webhookUrl = siteOrigin.startsWith('https://')
+          ? `${siteOrigin}/api/webhooks/mercadopago`
+          : undefined;
+
+        const mpPayload = {
+          transaction_amount: total,
+          token,
+          description: `NEX3D Pedido #${orderCode}`,
+          installments,
+          payment_method_id: paymentMethodId,
+          issuer_id: body.issuer_id ? Number(body.issuer_id) : undefined,
+          external_reference: orderCode,
+          payer: {
+            email: customerEmail,
+            identification: body.payer?.identification,
+          },
+          ...(webhookUrl ? { notification_url: webhookUrl } : {}),
+        };
+
+        const mpResp = await fetch(`${MP_API_BASE}/v1/payments`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${MP_ACCESS_TOKEN}`,
+            'X-Idempotency-Key': orderCode,
+          },
+          body: JSON.stringify(mpPayload),
+        });
+        const mpData = await mpResp.json().catch(() => ({}));
+
+        if (!mpResp.ok || !mpData.id) {
+          console.error('[Mercado Pago Card Error]', mpResp.status, mpData);
+          const rawMsg = String(mpData.message || '');
+          const isUnauthLive =
+            mpResp.status === 401 ||
+            rawMsg.toLowerCase().includes('unauthorized use of live credentials');
+          return sendJson(res, isUnauthLive ? 401 : 400, {
+            error: isUnauthLive
+              ? 'Credenciais do Mercado Pago ainda não ativadas para cobrança. Ative e cole as "Credenciais de produção" no arquivo .env.'
+              : rawMsg ||
+                'Pagamento recusado pelo emissor. Verifique os dados do cartão ou tente via Pix.',
+          });
+        }
+
+        const isApproved = mpData.status === 'approved';
+        const isPending = mpData.status === 'in_process' || mpData.status === 'pending';
+
+        if (!isApproved && !isPending) {
+          return sendJson(res, 402, {
+            error: `Cartão não aprovado (${mpData.status_detail || mpData.status}). Tente outro cartão ou pague no Pix.`,
+            status: mpData.status,
+            statusDetail: mpData.status_detail,
+          });
+        }
+
+        db.prepare(
+          `INSERT INTO orders
+            (order_code, user_id, customer_name, customer_phone, customer_email, neighborhood, cep, city, address, payment_method, payment_status, capture_method, mp_payment_id, transaction_nsu, paid_amount, paid_at, subtotal, discount, shipping, total, status, items_json)
+           VALUES (?, ?, ?, ?, ?, ?, ?, 'São Luís — MA', ?, 'mercadopago', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ).run(
+          orderCode,
+          auth ? auth.user.id : null,
+          customerName,
+          customerPhone,
+          customerEmail,
+          neighborhood,
+          cep,
+          address,
+          isApproved ? 'paid' : 'pending',
+          cardType,
+          String(mpData.id),
+          String(mpData.id),
+          isApproved ? Math.round(total * 100) : 0,
+          isApproved ? new Date().toISOString() : null,
+          subtotal,
+          discount,
+          shipping,
+          total,
+          isApproved ? 'Pagamento confirmado · Em produção' : 'Em análise pelo emissor',
+          JSON.stringify(items)
+        );
+
+        return sendJson(res, 201, {
+          ok: true,
+          demo: false,
+          paid: isApproved,
+          orderCode,
+          paymentId: String(mpData.id),
+          status: mpData.status,
+        });
+      }
+
+      // Modo Demonstração (enquanto .env está sem MP_ACCESS_TOKEN)
+      db.prepare(
+        `INSERT INTO orders
+          (order_code, user_id, customer_name, customer_phone, customer_email, neighborhood, cep, city, address, payment_method, payment_status, capture_method, mp_payment_id, transaction_nsu, paid_amount, paid_at, subtotal, discount, shipping, total, status, items_json)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'São Luís — MA', ?, 'mercadopago_demo', 'paid', ?, ?, ?, ?, datetime('now'), ?, ?, ?, ?, 'Pagamento confirmado · Em produção', ?)`
+      ).run(
+        orderCode,
+        auth ? auth.user.id : null,
+        customerName,
+        customerPhone,
+        customerEmail,
+        neighborhood,
+        cep,
+        address,
+        cardType,
+        `DEMO-CARD-${orderCode}`,
+        `DEMO-CARD-${orderCode}`,
+        Math.round(total * 100),
+        subtotal,
+        discount,
+        shipping,
+        total,
+        JSON.stringify(items)
+      );
+
+      return sendJson(res, 201, {
+        ok: true,
+        demo: true,
+        paid: true,
+        orderCode,
+        paymentId: `DEMO-CARD-${orderCode}`,
+        status: 'approved',
+      });
+    }
+
+    // Confirmar pagamento Pix em Modo Demonstração (só funciona quando MP_ACCESS_TOKEN não está configurado)
+    if (method === 'POST' && pathname === '/api/payments/demo/confirm') {
+      if (MP_ACCESS_TOKEN) {
+        return sendJson(res, 403, { error: 'Modo demonstração desativado em produção.' });
+      }
+      const body = await readJsonBody(req);
+      const orderCode = String(body.orderCode || '').trim();
+      const updated = markOrderPaid(orderCode, {
+        transactionNsu: `DEMO-PIX-${orderCode}`,
+        captureMethod: 'pix',
+      });
+      if (!updated) return sendJson(res, 404, { error: 'Pedido não encontrado.' });
+      return sendJson(res, 200, { ok: true, paid: true, order: updated });
+    }
+
+    // Polling de status do Pix / Cartão Mercado Pago (usado pela tela de Pix e /pagamento-concluido)
+    if (method === 'GET' && pathname.startsWith('/api/payments/mp/status/')) {
+      const orderCode = decodeURIComponent(pathname.slice('/api/payments/mp/status/'.length)).trim();
+      const row = db.prepare('SELECT * FROM orders WHERE order_code = ?').get(orderCode);
+      if (!row) return sendJson(res, 404, { error: 'Pedido não encontrado.' });
+
+      if (row.payment_status === 'paid') {
+        return sendJson(res, 200, { paid: true, order: formatOrderRow(row) });
+      }
+
+      if (MP_ACCESS_TOKEN && row.mp_payment_id && !String(row.mp_payment_id).startsWith('DEMO-')) {
+        try {
+          const mpResp = await fetch(`${MP_API_BASE}/v1/payments/${encodeURIComponent(row.mp_payment_id)}`, {
+            headers: { Authorization: `Bearer ${MP_ACCESS_TOKEN}` },
+          });
+          const mpData = await mpResp.json().catch(() => ({}));
+          if (mpResp.ok && mpData.status === 'approved') {
+            const paidOrder = markOrderPaid(orderCode, {
+              transactionNsu: String(mpData.id),
+              captureMethod: mpData.payment_type_id || row.capture_method || 'pix',
+              paidAmount: Math.round(Number(mpData.transaction_amount || row.total) * 100),
+            });
+            return sendJson(res, 200, { paid: true, order: paidOrder });
+          }
+        } catch (err) {
+          console.warn('[MP Status Poll Error]', err?.message);
+        }
+      }
+
+      return sendJson(res, 200, { paid: false, order: formatOrderRow(row) });
+    }
+
+    // Webhook oficial do Mercado Pago (POST /api/webhooks/mercadopago)
+    if (method === 'POST' && pathname === '/api/webhooks/mercadopago') {
+      const body = await readJsonBody(req);
+      const paymentId = String(body?.data?.id || url.searchParams.get('data.id') || '').trim();
+      if (paymentId && MP_ACCESS_TOKEN) {
+        try {
+          const mpResp = await fetch(`${MP_API_BASE}/v1/payments/${encodeURIComponent(paymentId)}`, {
+            headers: { Authorization: `Bearer ${MP_ACCESS_TOKEN}` },
+          });
+          const mpData = await mpResp.json().catch(() => ({}));
+          if (mpResp.ok && mpData.status === 'approved' && mpData.external_reference) {
+            markOrderPaid(String(mpData.external_reference), {
+              transactionNsu: String(mpData.id),
+              captureMethod: mpData.payment_type_id || 'pix',
+              paidAmount: Math.round(Number(mpData.transaction_amount || 0) * 100),
+            });
+          }
+        } catch (err) {
+          console.error('[MP Webhook Error]', err);
+        }
+      }
+      return sendJson(res, 200, { received: true });
+    }
+
+    // Sessão atual
+    if (method === 'GET' && pathname === '/api/auth/me') {
+      const auth = getAuthenticatedUser(req);
+      if (!auth) return sendJson(res, 200, { user: null, wishlist: [] });
+      return sendJson(res, 200, {
+        user: auth.user,
+        wishlist: getWishlistForUser(auth.user.id),
+      });
+    }
+
+    // Cadastro de nova conta (com nome, idade e onde mora em São Luís - MA)
+    if (method === 'POST' && pathname === '/api/auth/register') {
+      const body = await readJsonBody(req);
+      const name = String(body.name || '').trim();
+      const rawAge = Number(body.age);
+      const age = Number.isFinite(rawAge) ? Math.round(rawAge) : NaN;
+      const email = String(body.email || '').trim().toLowerCase();
+      const phone = String(body.phone || '').trim();
+      const neighborhood = String(body.neighborhood || '').trim();
+      const address = String(body.address || '').trim();
+      const cep = String(body.cep || '').trim();
+      const city = 'São Luís — MA';
+      const password = String(body.password || '');
+
+      if (name.length < 2) {
+        return sendJson(res, 400, { error: 'Digite seu nome completo.' });
+      }
+      if (!Number.isFinite(age) || age < 12 || age > 120) {
+        return sendJson(res, 400, { error: 'Informe uma idade válida (entre 12 e 120 anos).' });
+      }
+      if (neighborhood.length < 2) {
+        return sendJson(res, 400, { error: 'Informe o bairro onde você mora em São Luís — MA.' });
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return sendJson(res, 400, { error: 'Informe um e-mail válido.' });
+      }
+      if (password.length < 6) {
+        return sendJson(res, 400, { error: 'A senha precisa ter pelo menos 6 caracteres.' });
+      }
+
+      const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(email);
+      if (existing) {
+        return sendJson(res, 409, { error: 'Este e-mail já possui conta na NEX3D. Faça login!' });
+      }
+
+      const { hash, salt } = hashPassword(password);
+      const result = db
+        .prepare(
+          'INSERT INTO users (name, age, email, phone, neighborhood, cep, city, address, password_hash, password_salt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        )
+        .run(name, age, email, phone, neighborhood, cep, city, address, hash, salt);
+
+      const userId = Number(result.lastInsertRowid);
+      const userRow = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
+      const { token } = createSession(userId);
+      setSessionCookie(res, token, req);
+
+      return sendJson(res, 201, {
+        user: sanitizeUser(userRow),
+        wishlist: [],
+      });
+    }
+
+    // Login
+    if (method === 'POST' && pathname === '/api/auth/login') {
+      const body = await readJsonBody(req);
+      const email = String(body.email || '').trim().toLowerCase();
+      const password = String(body.password || '');
+
+      if (!email || !password) {
+        return sendJson(res, 400, { error: 'Preencha e-mail e senha.' });
+      }
+
+      const userRow = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
+      if (!userRow || !verifyPassword(password, userRow.password_hash, userRow.password_salt)) {
+        return sendJson(res, 401, { error: 'E-mail ou senha incorretos.' });
+      }
+
+      const { token } = createSession(userRow.id);
+      setSessionCookie(res, token, req);
+
+      return sendJson(res, 200, {
+        user: sanitizeUser(userRow),
+        wishlist: getWishlistForUser(userRow.id),
+      });
+    }
+
+    // Logout
+    if (method === 'POST' && pathname === '/api/auth/logout') {
+      const auth = getAuthenticatedUser(req);
+      if (auth) {
+        db.prepare('DELETE FROM sessions WHERE token = ?').run(auth.token);
+      }
+      clearSessionCookie(res, req);
+      return sendJson(res, 200, { ok: true });
+    }
+
+    // Atualizar perfil / endereço salvo
+    if (method === 'PATCH' && pathname === '/api/auth/profile') {
+      const auth = getAuthenticatedUser(req);
+      if (!auth) return sendJson(res, 401, { error: 'Faça login para salvar seus dados.' });
+
+      const body = await readJsonBody(req);
+      const name = String(body.name || auth.user.name).trim();
+      const rawAge = body.age !== undefined && body.age !== '' && body.age !== null ? Number(body.age) : auth.user.age;
+      const age = rawAge !== null && Number.isFinite(rawAge) ? Math.round(rawAge) : null;
+      const phone = String(body.phone ?? auth.user.phone).trim();
+      const neighborhood = String(body.neighborhood ?? auth.user.neighborhood).trim();
+      const cep = String(body.cep ?? auth.user.cep).trim();
+      const city = 'São Luís — MA';
+      const address = String(body.address ?? auth.user.address).trim();
+
+      if (name.length < 2) {
+        return sendJson(res, 400, { error: 'O nome precisa ter pelo menos 2 caracteres.' });
+      }
+      if (age !== null && (age < 12 || age > 120)) {
+        return sendJson(res, 400, { error: 'Informe uma idade válida (entre 12 e 120 anos).' });
+      }
+
+      db.prepare(
+        'UPDATE users SET name = ?, age = ?, phone = ?, neighborhood = ?, cep = ?, city = ?, address = ? WHERE id = ?'
+      ).run(name, age, phone, neighborhood, cep, city, address, auth.user.id);
+
+      const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(auth.user.id);
+      return sendJson(res, 200, { user: sanitizeUser(updated) });
+    }
+
+    // Sincronizar favoritos no banco
+    if (method === 'PUT' && pathname === '/api/wishlist') {
+      const auth = getAuthenticatedUser(req);
+      if (!auth) return sendJson(res, 401, { error: 'Não autenticado.' });
+
+      const body = await readJsonBody(req);
+      const productIds = Array.isArray(body.productIds)
+        ? body.productIds.map((id) => String(id)).slice(0, 60)
+        : [];
+
+      db.prepare('DELETE FROM wishlist WHERE user_id = ?').run(auth.user.id);
+      const insertStmt = db.prepare(
+        'INSERT OR IGNORE INTO wishlist (user_id, product_id) VALUES (?, ?)'
+      );
+      for (const pid of productIds) {
+        insertStmt.run(auth.user.id, pid);
+      }
+      return sendJson(res, 200, { wishlist: getWishlistForUser(auth.user.id) });
+    }
+
+    // Listar pedidos do usuário logado
+    if (method === 'GET' && pathname === '/api/orders') {
+      const auth = getAuthenticatedUser(req);
+      if (!auth) return sendJson(res, 401, { error: 'Faça login para ver seus pedidos.' });
+
+      const rows = db
+        .prepare('SELECT * FROM orders WHERE user_id = ? ORDER BY id DESC LIMIT 50')
+        .all(auth.user.id);
+
+      return sendJson(res, 200, { orders: rows.map(formatOrderRow) });
+    }
+
+    // Consultar pedido por código (usado pela página /pagamento-concluido)
+    if (method === 'GET' && pathname.startsWith('/api/orders/')) {
+      const orderCode = decodeURIComponent(pathname.slice('/api/orders/'.length)).trim();
+      const row = db.prepare('SELECT * FROM orders WHERE order_code = ?').get(orderCode);
+      if (!row) return sendJson(res, 404, { error: 'Pedido não encontrado.' });
+      return sendJson(res, 200, { order: formatOrderRow(row) });
+    }
+
+    // Criar link de pagamento oficial InfinitePay direto (1 clique, sem formulário intermediário)
+    if (method === 'POST' && pathname === '/api/checkout/infinitepay') {
+      const auth = getAuthenticatedUser(req);
+      const body = await readJsonBody(req);
+
+      const customerName = String(body.customerName || auth?.user.name || 'Cliente NEX3D').trim();
+      const customerPhone = String(body.customerPhone || auth?.user.phone || '').trim();
+      const customerEmail = String(body.customerEmail || auth?.user.email || '').trim();
+      const neighborhood = String(body.neighborhood || auth?.user.neighborhood || '').trim();
+      const cep = String(body.cep || auth?.user.cep || '').trim();
+      const city = 'São Luís — MA';
+      const address = String(body.address || auth?.user.address || '').trim();
+      const subtotal = Number(body.subtotal || 0);
+      const discount = Number(body.discount || 0);
+      const shipping = Number(body.shipping || 0);
+      const total = Number(body.total || 0);
+      const items = Array.isArray(body.items) ? body.items : [];
+
+      if (items.length === 0) {
+        return sendJson(res, 400, { error: 'Sua sacola está vazia.' });
+      }
+
+      const orderCode = `NX-${new Date().getFullYear()}-${crypto.randomInt(100000, 999999)}`;
+
+      // Converte itens do carrinho para centavos (InfinitePay exige preço inteiro em centavos)
+      const discountRatio = subtotal > 0 ? Math.max(0, Math.min(1, (subtotal - discount) / subtotal)) : 1;
+      const infiniteItems = items.map((item) => {
+        const qty = Math.max(1, Math.round(Number(item.quantity || 1)));
+        const adjustedUnit = Math.max(1, Number(item.unitPrice || 0) * discountRatio);
+        return {
+          quantity: qty,
+          price: Math.max(100, Math.round(adjustedUnit * 100)),
+          description: `${item.name} (${item.colorName}${item.sizeLabel ? ` · ${item.sizeLabel}` : ''})`.slice(0, 120),
+        };
+      });
+
+      if (shipping > 0) {
+        infiniteItems.push({
+          quantity: 1,
+          price: Math.max(100, Math.round(shipping * 100)),
+          description: 'Entrega Local São Luís — MA (Motoboy)',
+        });
+      }
+
+      const siteOrigin = resolveSiteOrigin(req);
+      const redirectUrl = `${siteOrigin}/pagamento-concluido?order_nsu=${encodeURIComponent(orderCode)}`;
+      const webhookUrl =
+        CUSTOM_WEBHOOK_URL ||
+        (siteOrigin.startsWith('https://') ? `${siteOrigin}/webhook-infinitepay` : '');
+
+      // Envia customer + address completos para a InfinitePay pular Contato e Entrega e ir direto ao Pagamento!
+      const parsedAddr = splitStreetAndNumber(address);
+      const cleanCep = formatCleanCep(cep);
+      const ipCustomer = {
+        name: customerName || 'Cliente NEX3D',
+        email:
+          customerEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)
+            ? customerEmail
+            : 'pedido@nex3d.com.br',
+        phone_number: formatBrazilPhoneE164(customerPhone),
+      };
+      const ipAddress = {
+        cep: cleanCep,
+        street: parsedAddr.street,
+        number: parsedAddr.number,
+        neighborhood: neighborhood || 'Renascença',
+        city: 'São Luís',
+        state: 'MA',
+        complement: parsedAddr.complement,
+      };
+
+      const ipPayload = {
+        handle: INFINITEPAY_HANDLE,
+        order_nsu: orderCode,
+        redirect_url: redirectUrl,
+        items: infiniteItems,
+        customer: ipCustomer,
+        address: ipAddress,
+      };
+      if (webhookUrl) {
+        ipPayload.webhook_url = webhookUrl;
+      }
+
+      // Chama API oficial de Checkout Integrado da InfinitePay
+      const ipResp = await fetch(INFINITEPAY_LINKS_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(ipPayload),
+      });
+      const ipData = await ipResp.json().catch(() => ({}));
+
+      if (!ipResp.ok || !ipData.url) {
+        console.error('[InfinitePay Link Error]', ipResp.status, ipData);
+        return sendJson(res, 502, {
+          error:
+            ipData.message ||
+            ipData.error ||
+            'A InfinitePay não retornou o link de pagamento. Tente novamente.',
+        });
+      }
+
+      const checkoutUrl = String(ipData.url);
+
+      // Salva pedido no banco SQLite como Aguardando pagamento
+      db.prepare(
+        `INSERT INTO orders
+          (order_code, user_id, customer_name, customer_phone, customer_email, neighborhood, cep, city, address, payment_method, payment_status, checkout_url, subtotal, discount, shipping, total, status, items_json)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'infinitepay', 'pending', ?, ?, ?, ?, ?, 'Aguardando pagamento', ?)`
+      ).run(
+        orderCode,
+        auth ? auth.user.id : null,
+        customerName,
+        customerPhone,
+        customerEmail,
+        neighborhood,
+        cep,
+        city,
+        address,
+        checkoutUrl,
+        subtotal,
+        discount,
+        shipping,
+        total,
+        JSON.stringify(items)
+      );
+
+      if (auth) {
+        db.prepare(
+          `UPDATE users
+           SET phone = CASE WHEN ? != '' THEN ? ELSE phone END,
+               neighborhood = CASE WHEN ? != '' THEN ? ELSE neighborhood END,
+               cep = CASE WHEN ? != '' THEN ? ELSE cep END,
+               address = CASE WHEN ? != '' THEN ? ELSE address END
+           WHERE id = ?`
+        ).run(
+          customerPhone,
+          customerPhone,
+          neighborhood,
+          neighborhood,
+          cep,
+          cep,
+          address,
+          address,
+          auth.user.id
+        );
+      }
+
+      return sendJson(res, 201, {
+        ok: true,
+        orderCode,
+        checkoutUrl,
+        redirectUrl,
+        webhookUrl: webhookUrl || null,
+      });
+    }
+
+    // Webhook oficial da InfinitePay (POST /webhook-infinitepay ou /api/webhooks/infinitepay)
+    if (
+      method === 'POST' &&
+      (pathname === '/webhook-infinitepay' || pathname === '/api/webhooks/infinitepay')
+    ) {
+      const body = await readJsonBody(req);
+      const orderNsu = String(body.order_nsu || '').trim();
+      const transactionNsu = String(body.transaction_nsu || '').trim();
+      const invoiceSlug = String(body.invoice_slug || body.slug || '').trim();
+      const captureMethod = String(body.capture_method || '').trim();
+      const receiptUrl = String(body.receipt_url || '').trim();
+      const paidAmount = Number(body.paid_amount || body.amount || 0);
+
+      console.log('[NEX3D Webhook InfinitePay]', {
+        orderNsu,
+        transactionNsu,
+        invoiceSlug,
+        captureMethod,
+        paidAmount,
+      });
+
+      if (!orderNsu) {
+        return sendJson(res, 400, { success: false, message: 'order_nsu ausente.' });
+      }
+
+      const existing = db.prepare('SELECT * FROM orders WHERE order_code = ?').get(orderNsu);
+      if (!existing) {
+        return sendJson(res, 400, { success: false, message: 'Pedido não encontrado.' });
+      }
+
+      // Valida com payment_check quando transaction_nsu e slug vierem no webhook (segurança extra)
+      let confirmed = paidAmount > 0 && Boolean(transactionNsu);
+      if (transactionNsu && invoiceSlug) {
+        try {
+          const check = await checkInfinitePayStatus({
+            orderNsu,
+            transactionNsu,
+            slug: invoiceSlug,
+          });
+          if (check.ok && typeof check.data?.paid === 'boolean') {
+            confirmed = check.data.paid;
+          }
+        } catch (err) {
+          console.warn('[InfinitePay payment_check fallback no webhook]', err?.message);
+        }
+      }
+
+      if (confirmed) {
+        markOrderPaid(orderNsu, {
+          transactionNsu,
+          invoiceSlug,
+          captureMethod,
+          receiptUrl,
+          paidAmount,
+        });
+      }
+
+      return sendJson(res, 200, { success: true, message: null });
+    }
+
+    // Verificação automática chamada pela página /pagamento-concluido
+    if (method === 'POST' && pathname === '/api/payments/verify') {
+      const body = await readJsonBody(req);
+      const orderNsu = String(body.order_nsu || body.orderCode || '').trim();
+      const transactionNsu = String(body.transaction_nsu || '').trim();
+      const slug = String(body.slug || body.invoice_slug || '').trim();
+      const captureMethod = String(body.capture_method || '').trim();
+      const receiptUrl = String(body.receipt_url || '').trim();
+
+      if (!orderNsu) {
+        return sendJson(res, 400, { error: 'Código do pedido não informado.' });
+      }
+
+      const existingRow = db.prepare('SELECT * FROM orders WHERE order_code = ?').get(orderNsu);
+      if (!existingRow) {
+        return sendJson(res, 404, { error: 'Pedido não encontrado no sistema NEX3D.' });
+      }
+
+      // Se o webhook já confirmou o pagamento automaticamente no banco, devolve confirmado na hora!
+      if (existingRow.payment_status === 'paid') {
+        // Aproveita para guardar receipt_url se veio na redirect_url e ainda não estava salvo
+        const order = receiptUrl && !existingRow.receipt_url
+          ? markOrderPaid(orderNsu, { receiptUrl, captureMethod, transactionNsu, invoiceSlug: slug })
+          : formatOrderRow(existingRow);
+        return sendJson(res, 200, { paid: true, source: 'webhook', order });
+      }
+
+      // Se for um pedido Mercado Pago pendente, consulta diretamente a API do Mercado Pago!
+      if (
+        MP_ACCESS_TOKEN &&
+        existingRow.mp_payment_id &&
+        !String(existingRow.mp_payment_id).startsWith('DEMO-')
+      ) {
+        try {
+          const mpResp = await fetch(
+            `${MP_API_BASE}/v1/payments/${encodeURIComponent(existingRow.mp_payment_id)}`,
+            { headers: { Authorization: `Bearer ${MP_ACCESS_TOKEN}` } }
+          );
+          const mpData = await mpResp.json().catch(() => ({}));
+          if (mpResp.ok && mpData.status === 'approved') {
+            const paidOrder = markOrderPaid(orderNsu, {
+              transactionNsu: String(mpData.id),
+              captureMethod: mpData.payment_type_id || existingRow.capture_method || 'pix',
+              paidAmount: Math.round(Number(mpData.transaction_amount || existingRow.total) * 100),
+            });
+            return sendJson(res, 200, { paid: true, source: 'payment_check', order: paidOrder });
+          }
+        } catch (err) {
+          console.error('[MP verify fallback error]', err);
+        }
+      }
+
+      // Se temos transaction_nsu e slug do retorno da InfinitePay, consulta o payment_check oficial!
+      if (transactionNsu && slug) {
+        try {
+          const check = await checkInfinitePayStatus({
+            orderNsu,
+            transactionNsu,
+            slug,
+          });
+          if (check.ok && check.data?.paid === true) {
+            const paidOrder = markOrderPaid(orderNsu, {
+              transactionNsu,
+              invoiceSlug: slug,
+              captureMethod: check.data.capture_method || captureMethod,
+              receiptUrl,
+              paidAmount: check.data.paid_amount || check.data.amount || 0,
+            });
+            return sendJson(res, 200, { paid: true, source: 'payment_check', order: paidOrder });
+          }
+        } catch (err) {
+          console.error('[InfinitePay payment_check error]', err);
+        }
+      }
+
+      return sendJson(res, 200, {
+        paid: false,
+        source: 'pending',
+        order: formatOrderRow(existingRow),
+      });
+    }
+
+    // Registrar novo pedido no banco de dados
+    if (method === 'POST' && pathname === '/api/orders') {
+      const auth = getAuthenticatedUser(req);
+      const body = await readJsonBody(req);
+
+      const customerName = String(body.customerName || '').trim();
+      const customerPhone = String(body.customerPhone || '').trim();
+      const customerEmail = String(body.customerEmail || auth?.user.email || '').trim();
+      const cep = String(body.cep || '').trim();
+      const city = String(body.city || '').trim();
+      const address = String(body.address || '').trim();
+      const paymentMethod = String(body.paymentMethod || 'pix');
+      const subtotal = Number(body.subtotal || 0);
+      const discount = Number(body.discount || 0);
+      const shipping = Number(body.shipping || 0);
+      const total = Number(body.total || 0);
+      const items = Array.isArray(body.items) ? body.items : [];
+
+      if (!customerName || !customerPhone || items.length === 0) {
+        return sendJson(res, 400, { error: 'Dados incompletos para registrar o pedido.' });
+      }
+
+      const orderCode =
+        String(body.orderCode || '').trim() ||
+        `NX-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+
+      db.prepare(
+        `INSERT INTO orders
+          (order_code, user_id, customer_name, customer_phone, customer_email, cep, city, address, payment_method, subtotal, discount, shipping, total, items_json)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).run(
+        orderCode,
+        auth ? auth.user.id : null,
+        customerName,
+        customerPhone,
+        customerEmail,
+        cep,
+        city,
+        address,
+        paymentMethod,
+        subtotal,
+        discount,
+        shipping,
+        total,
+        JSON.stringify(items)
+      );
+
+      // Se logado e preencheu endereço/telefone, já guarda no perfil para as próximas compras
+      if (auth) {
+        db.prepare(
+          `UPDATE users
+           SET phone = CASE WHEN ? != '' THEN ? ELSE phone END,
+               cep = CASE WHEN ? != '' THEN ? ELSE cep END,
+               city = CASE WHEN ? != '' THEN ? ELSE city END,
+               address = CASE WHEN ? != '' THEN ? ELSE address END
+           WHERE id = ?`
+        ).run(phoneOrEmpty(customerPhone), phoneOrEmpty(customerPhone), cep, cep, city, city, address, address, auth.user.id);
+      }
+
+      return sendJson(res, 201, {
+        ok: true,
+        orderCode,
+        status: 'Em fila de impressão',
+      });
+    }
+
+    // Em produção, serve os arquivos compilados de dist/ (com fallback SPA)
+    if (
+      (method === 'GET' || method === 'HEAD') &&
+      !pathname.startsWith('/api/') &&
+      pathname !== '/api' &&
+      !pathname.startsWith('/webhook-infinitepay') &&
+      fs.existsSync(DIST_DIR)
+    ) {
+      let decoded = '/';
+      try {
+        decoded = decodeURIComponent(pathname);
+      } catch {
+        return sendJson(res, 400, { error: 'URL inválida.' });
+      }
+      const relative = decoded === '/' ? 'index.html' : decoded.replace(/^\/+/, '');
+      let filePath = path.resolve(DIST_DIR, relative);
+      const insideDist = filePath === DIST_DIR || filePath.startsWith(DIST_DIR + path.sep);
+
+      if (!insideDist || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+        // Se pediu um arquivo com extensão inexistente (ex: .png/.js), retorna 404 real
+        if (path.extname(relative)) {
+          res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+          res.end('Arquivo não encontrado.');
+          return;
+        }
+        filePath = path.join(DIST_DIR, 'index.html');
+      }
+
+      const ext = path.extname(filePath).toLowerCase();
+      const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+      const isHashedAsset = decoded.startsWith('/assets/') && /-[A-Za-z0-9_-]{8,}\./.test(filePath);
+      const cacheControl =
+        ext === '.html'
+          ? 'no-cache'
+          : isHashedAsset
+          ? 'public, max-age=31536000, immutable'
+          : 'public, max-age=3600';
+
+      res.writeHead(200, {
+        'Content-Type': contentType,
+        'Cache-Control': cacheControl,
+      });
+      if (method === 'HEAD') {
+        res.end();
+        return;
+      }
+      fs.createReadStream(filePath).pipe(res);
+      return;
+    }
+
+    return sendJson(res, 404, { error: 'Rota não encontrada.' });
+  } catch (err) {
+    console.error('[NEX3D API Error]', err);
+    return sendJson(res, 500, { error: err?.message || 'Erro interno no servidor NEX3D.' });
+  }
+});
+
+function phoneOrEmpty(val) {
+  return typeof val === 'string' ? val.trim() : '';
+}
+
+server.listen(PORT, '0.0.0.0', () => {
+  console.log(`[NEX3D API] SQLite DB ativo em ${DB_PATH}`);
+  console.log(
+    `[NEX3D API] Mercado Pago Checkout Transparente: ${
+      MP_PUBLIC_KEY && MP_ACCESS_TOKEN ? 'ATIVO (chaves carregadas do .env)' : 'MODO DEMO (preencha .env)'
+    }`
+  );
+  console.log(`[NEX3D API] Servidor rodando em http://127.0.0.1:${PORT}`);
+});
