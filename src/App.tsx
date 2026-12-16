@@ -194,6 +194,7 @@ export function App() {
         // Mantém resumeOrderCode se estiver trocando entre /criar-conta e /entrar vindo do checkout
       }
       setRoute(next);
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
     },
     [setPostAuthCheckoutFlag]
   );
@@ -231,10 +232,10 @@ export function App() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  function notify(msg: string) {
+  const notify = useCallback((msg: string) => {
     setToastText(msg);
     setToast(msg);
-  }
+  }, []);
 
   useEffect(() => {
     if (!toast) return;
@@ -460,6 +461,19 @@ export function App() {
     }
   }
 
+  const effectiveCheckoutSummary = useMemo<TransparentCheckoutSummary>(() => {
+    if (checkoutSummary) return checkoutSummary;
+    const subtotal = cart.reduce((acc, i) => acc + i.unitPrice * i.quantity, 0);
+    return {
+      subtotal,
+      couponCode: null,
+      couponDiscount: 0,
+      shipping: null,
+      cep: user?.cep || '',
+      total: subtotal,
+    };
+  }, [checkoutSummary, cart, user?.cep]);
+
   return (
     <>
       {/* Camada de luz ambiente NEX3D para refração real do efeito Liquid Glass */}
@@ -472,10 +486,10 @@ export function App() {
       {route === '/pagamento' ? (
         !authChecked || !user ? (
           <div className="account-page">
-            <div className="account-page__inner" style={{ maxWidth: 460 }}>
+            <main className="container account-page__main">
               <div
-                className="account-card liquid-glass"
-                style={{ textAlign: 'center', padding: '48px 28px' }}
+                className="account-card liquid-glass-sheet"
+                style={{ textAlign: 'center', padding: '48px 28px', marginInline: 'auto' }}
               >
                 <Loader2 size={28} className="spin" color="#00AEFF" style={{ margin: '0 auto 14px' }} />
                 <h2 className="account-card__title" style={{ fontSize: '1.15rem' }}>
@@ -485,7 +499,7 @@ export function App() {
                   É necessário estar conectado para acessar o pagamento.
                 </p>
               </div>
-            </div>
+            </main>
           </div>
         ) : (
           <TransparentCheckoutPage
@@ -493,16 +507,7 @@ export function App() {
             user={user}
             items={cart}
             resumeOrderCode={resumeOrderCode}
-            summary={
-              checkoutSummary ?? {
-                subtotal: cart.reduce((acc, i) => acc + i.unitPrice * i.quantity, 0),
-                couponCode: null,
-                couponDiscount: 0,
-                shipping: null,
-                cep: user?.cep || '',
-                total: cart.reduce((acc, i) => acc + i.unitPrice * i.quantity, 0),
-              }
-            }
+            summary={effectiveCheckoutSummary}
             onBackToStore={() => navigateTo('/')}
             onGoToOrders={() => navigateTo('/minha-conta')}
             onReorderItems={handleReorderItems}

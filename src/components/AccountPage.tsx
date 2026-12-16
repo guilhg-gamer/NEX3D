@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
   ArrowRight,
@@ -107,10 +108,18 @@ export function AccountPage({
   const [accountTab, setAccountTab] = useState<'orders' | 'profile'>('orders');
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
+  const effectiveView: AccountRoute = user
+    ? '/minha-conta'
+    : route === '/minha-conta'
+      ? '/entrar'
+      : route;
+
   const [selectedOrderCode, setSelectedOrderCode] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const expireSyncRef = useRef<Set<string>>(new Set());
-  const detailPresence = useAnimatedPresence(Boolean(selectedOrderCode), 280);
+  const lastSelectedOrderRef = useRef<OrderRecord | null>(null);
+  const isDetailOpen = Boolean(user && effectiveView === '/minha-conta' && selectedOrderCode);
+  const detailPresence = useAnimatedPresence(isDetailOpen, 280);
 
   const [profName, setProfName] = useState('');
   const [profAge, setProfAge] = useState('');
@@ -123,6 +132,9 @@ export function AccountPage({
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
     setErrorMsg(null);
+    if (route !== '/minha-conta') {
+      setSelectedOrderCode(null);
+    }
   }, [route]);
 
   const loadOrders = useCallback((silent = false) => {
@@ -139,7 +151,14 @@ export function AccountPage({
   }, []);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user) {
+      setSelectedOrderCode(null);
+      setOrders([]);
+      setLoadingOrders(false);
+      expireSyncRef.current.clear();
+      lastSelectedOrderRef.current = null;
+      return;
+    }
     setProfName(user.name);
     setProfAge(user.age ? String(user.age) : '');
     setProfPhone(user.phone);
@@ -148,6 +167,21 @@ export function AccountPage({
     setProfAddress(user.address);
     loadOrders(false);
   }, [user, route, loadOrders]);
+
+  // Trava o scroll do fundo e fecha com ESC enquanto o modal de detalhes está aberto
+  useEffect(() => {
+    if (!isDetailOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSelectedOrderCode(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [isDetailOpen]);
 
   // Cronômetro ao vivo (1s) para pedidos em "Pagamento em andamento" (5 min)
   const hasPendingOrders = orders.some((o) => o.paymentStatus === 'pending');
@@ -253,6 +287,10 @@ export function AccountPage({
   }
 
   async function handleLogoutClick() {
+    setSelectedOrderCode(null);
+    setOrders([]);
+    expireSyncRef.current.clear();
+    lastSelectedOrderRef.current = null;
     try {
       await api.logout();
     } catch {
@@ -264,7 +302,6 @@ export function AccountPage({
     onNavigate('/entrar');
   }
 
-  const effectiveView: AccountRoute = user ? '/minha-conta' : route === '/minha-conta' ? '/entrar' : route;
   const initials = user
     ? user.name
         .split(' ')
@@ -854,6 +891,11 @@ export function AccountPage({
                         }`}
                         onClick={() => {
                           hapticTap(8);
+                          if (isPending) {
+                            setSelectedOrderCode(null);
+                            onResumeOrder(ord.orderCode);
+                            return;
+                          }
                           setSelectedOrderCode(ord.orderCode);
                         }}
                       >
@@ -1036,36 +1078,44 @@ export function AccountPage({
         )}
       </main>
 
-      {/* Modal de detalhes do pedido (somente para pedidos pagos ou em andamento) */}
-      {detailPresence.rendered && (() => {
-        const ord = orders.find((o) => o.orderCode === selectedOrderCode);
-        if (!ord) return null;
-        const expMs = ord.paymentStatus === 'pending' ? getOrderExpiresAtMs(ord) : 0;
-        const remainingSec =
-          ord.paymentStatus === 'pending' && expMs > 0
-            ? Math.max(0, Math.ceil((expMs - nowMs) / 1000))
-            : 0;
-        const isCanceled =
-          ord.paymentStatus === 'canceled' ||
-          (ord.paymentStatus === 'pending' && expMs > 0 && remainingSec <= 0);
-        const isPending = ord.paymentStatus === 'pending' && !isCanceled;
-        const isPaid = ord.paymentStatus === 'paid';
+      {/* Modal de detalhes do pedido (somente logado em Minha Conta, renderizado via Portal no body) */}
+      {user &&
+        effectiveView === '/minha-conta' &&
+        detailPresence.rendered &&
+        (() => {
+          const found = selectedOrderCode
+            ? orders.find((o) => o.orderCode === selectedOrderCode) ?? null
+            : null;
+          if (found) lastSelectedOrderRef.current = found;
+          const ord = found ?? lastSelectedOrderRef.current;
+          if (!ord) return null;
+          const expMs = ord.paymentStatus === 'pending' ? getOrderExpiresAtMs(ord) : 0;
+          const remainingSec =
+            ord.paymentStatus === 'pending' && expMs > 0
+              ? Math.max(0, Math.ceil((expMs - nowMs) / 1000))
+              : 0;
+          const isCanceled =
+            ord.paymentStatus === 'canceled' ||
+            (ord.paymentStatus === 'pending' && expMs > 0 && remainingSec <= 0);
+          const isPending = ord.paymentStatus === 'pending' && !isCanceled;
+          const isPaid = ord.paymentStatus === 'paid';
 
-        return (
-          <div
-            className="modal-backdrop"
-            data-state={detailPresence.phase}
-            onClick={() => setSelectedOrderCode(null)}
-            role="dialog"
-            aria-modal="true"
-            aria-label={`Detalhes do pedido ${ord.orderCode}`}
-          >
+          return createPortal(
             <div
-              className="modal-panel liquid-glass-sheet"
+              className="backdrop"
               data-state={detailPresence.phase}
-              style={{ maxWidth: 560, padding: '22px 20px', maxHeight: '88vh', overflowY: 'auto' }}
-              onClick={(e) => e.stopPropagation()}
+              onClick={() => setSelectedOrderCode(null)}
+              role="dialog"
+              aria-modal="true"
+              aria-label={`Detalhes do pedido ${ord.orderCode}`}
             >
+              <div
+                className="sheet-modal sheet-modal--narrow liquid-glass-sheet"
+                data-state={detailPresence.phase}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="sheet-handle" aria-hidden="true" />
+                <div style={{ padding: '18px 20px 24px', overflowY: 'auto' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, marginBottom: 14 }}>
                 <div>
                   <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.78rem', color: 'var(--nex-cyan)' }}>
@@ -1239,10 +1289,12 @@ export function AccountPage({
                   </button>
                 )}
               </div>
-            </div>
-          </div>
-        );
-      })()}
+                </div>
+              </div>
+            </div>,
+            document.body
+          );
+        })()}
     </div>
   );
 }

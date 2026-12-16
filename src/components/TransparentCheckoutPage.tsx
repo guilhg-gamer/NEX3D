@@ -194,6 +194,14 @@ export function TransparentCheckoutPage({
   const pixRequestedRef = useRef(false);
   const walletRequestedRef = useRef(false);
   const expireNotifiedRef = useRef(false);
+  const onPaymentApprovedRef = useRef(onPaymentApproved);
+  const onNotifyRef = useRef(onNotify);
+  useEffect(() => {
+    onPaymentApprovedRef.current = onPaymentApproved;
+  }, [onPaymentApproved]);
+  useEffect(() => {
+    onNotifyRef.current = onNotify;
+  }, [onNotify]);
 
   const activeItems = useMemo(
     () => (resumedOrder ? resumedOrder.items : items),
@@ -262,7 +270,7 @@ export function TransparentCheckoutPage({
         setResumedOrder(ord);
         setActiveOrderCode(ord.orderCode);
         if (ord.paymentStatus === 'paid') {
-          onPaymentApproved(ord.orderCode);
+          onPaymentApprovedRef.current(ord.orderCode);
           return;
         }
         const expMs = getOrderExpiresAtMs(ord);
@@ -314,7 +322,7 @@ export function TransparentCheckoutPage({
     return () => {
       active = false;
     };
-  }, [resumeOrderCode, onPaymentApproved]);
+  }, [resumeOrderCode]);
 
   // Cronômetro regressivo de 5 minutos ao vivo
   useEffect(() => {
@@ -409,7 +417,7 @@ export function TransparentCheckoutPage({
         if (st.paid && !cancelled) {
           window.clearInterval(interval);
           hapticTap([14, 28, 18, 28, 22]);
-          onPaymentApproved(pixData.orderCode);
+          onPaymentApprovedRef.current(pixData.orderCode);
         }
       } catch {
         // continua tentando
@@ -419,7 +427,7 @@ export function TransparentCheckoutPage({
       cancelled = true;
       window.clearInterval(interval);
     };
-  }, [tab, pixData, orderCanceled, onPaymentApproved]);
+  }, [tab, pixData, orderCanceled]);
 
   // Monta o Payment Brick oficial do Mercado Pago (Crédito / Débito+Pré-pago / Boleto)
   useEffect(() => {
@@ -559,7 +567,7 @@ export function TransparentCheckoutPage({
                     total: res.total,
                   });
                   hapticTap([14, 24, 14]);
-                  onNotify('Boleto gerado! Copie o código de barras ou abra o PDF.');
+                  onNotifyRef.current('Boleto gerado! Copie o código de barras ou abra o PDF.');
                   return;
                 }
 
@@ -591,7 +599,7 @@ export function TransparentCheckoutPage({
                 });
                 sessionStorage.setItem('nex3d_pending_order', res.orderCode);
                 hapticTap([14, 28, 18]);
-                onPaymentApproved(res.orderCode);
+                onPaymentApprovedRef.current(res.orderCode);
               } catch (err) {
                 const msg =
                   err instanceof Error ? err.message : 'Não foi possível concluir o pagamento.';
@@ -638,7 +646,7 @@ export function TransparentCheckoutPage({
         brickControllerRef.current = null;
       }
     };
-  }, [tab, ticketData, mpConfig, cardTotal, user, activeSummary, shippingCost, activeItems, activeOrderCode, resumeLoaded, orderCanceled, onPaymentApproved, onNotify]);
+  }, [tab, ticketData, mpConfig, cardTotal, user, activeSummary, shippingCost, activeItems, activeOrderCode, resumeLoaded, orderCanceled]);
 
   // Cria a preferência e monta o Wallet Brick quando o cliente abre a aba Mercado Pago
   const prepareWallet = useCallback(async () => {
@@ -854,11 +862,12 @@ export function TransparentCheckoutPage({
             onClick={(e) => {
               spawnGlassRipple(e);
               hapticTap(8);
-              onBackToStore();
+              if (resumeOrderCode) onGoToOrders();
+              else onBackToStore();
             }}
           >
             <ArrowLeft size={16} />
-            Voltar para a loja
+            {resumeOrderCode ? 'Meus Pedidos' : 'Voltar para a loja'}
           </button>
 
           <span className="hud-chip liquid-glass-pill">
