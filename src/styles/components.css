@@ -1418,6 +1418,102 @@ main,
   border-radius: 16px;
 }
 
+/* 5 formas de pagamento: 3 em cima + 2 largas embaixo no celular; 5 em linha no PC */
+.pay-tabs--five {
+  grid-template-columns: repeat(6, 1fr);
+}
+
+.pay-tabs--five .pay-tab {
+  grid-column: span 2;
+}
+
+.pay-tabs--five .pay-tab--wide {
+  grid-column: span 3;
+}
+
+@media (min-width: 640px) {
+  .pay-tabs--five {
+    grid-template-columns: repeat(5, 1fr);
+  }
+  .pay-tabs--five .pay-tab,
+  .pay-tabs--five .pay-tab--wide {
+    grid-column: auto;
+  }
+}
+
+.pay-brands {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.pay-brands span {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 600;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--ink-secondary);
+}
+
+.pay-brands__accent {
+  background: rgba(0, 174, 255, 0.14) !important;
+  border-color: rgba(0, 174, 255, 0.36) !important;
+  color: #a8ecff !important;
+}
+
+.pay-note {
+  font-size: 0.78rem;
+  line-height: 1.48;
+  color: var(--ink-secondary);
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(0, 102, 255, 0.1);
+  border: 1px solid rgba(0, 174, 255, 0.24);
+}
+
+.pay-note strong {
+  color: #ffffff;
+}
+
+.wallet-icon-badge {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  background: var(--grad-camada);
+  color: #ffffff;
+  box-shadow: var(--shadow-blue);
+}
+
+.wallet-benefits {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(10, 15, 30, 0.55);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.82rem;
+  color: var(--ink-secondary);
+}
+
+.wallet-benefits li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.wallet-benefits svg {
+  flex-shrink: 0;
+}
+
 .pay-tab {
   min-height: 62px;
   padding: 8px 6px;

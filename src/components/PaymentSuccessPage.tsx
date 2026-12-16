@@ -23,9 +23,12 @@ interface PaymentSuccessPageProps {
 
 function formatPaymentMethodLabel(raw: string) {
   const key = raw.toLowerCase();
-  if (key === 'pix') return 'Pix';
+  if (key === 'pix' || key === 'bank_transfer') return 'Pix';
   if (key === 'credit_card') return 'Cartão de Crédito';
   if (key === 'debit_card') return 'Cartão de Débito';
+  if (key === 'prepaid_card') return 'Cartão Pré-pago';
+  if (key === 'ticket' || key === 'bolbradesco') return 'Boleto Bancário';
+  if (key === 'account_money') return 'Saldo Mercado Pago';
   if (key.includes('mercadopago')) return 'Mercado Pago';
   return raw.toUpperCase();
 }
@@ -48,9 +51,11 @@ export function PaymentSuccessPage({
         const params = new URLSearchParams(window.location.search);
         const orderNsu =
           params.get('order_nsu') ||
+          params.get('external_reference') ||
           params.get('pedido') ||
           sessionStorage.getItem('nex3d_pending_order') ||
           '';
+        const paymentId = params.get('payment_id') || params.get('collection_id') || '';
         const transactionNsu = params.get('transaction_nsu') || '';
         const slug = params.get('slug') || params.get('invoice_slug') || '';
         const captureMethod = params.get('capture_method') || '';
@@ -64,6 +69,7 @@ export function PaymentSuccessPage({
 
         const res = await api.verifyInfinitePayPayment({
           order_nsu: orderNsu,
+          payment_id: paymentId || undefined,
           transaction_nsu: transactionNsu || undefined,
           slug: slug || undefined,
           capture_method: captureMethod || undefined,

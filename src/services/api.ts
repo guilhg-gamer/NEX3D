@@ -110,7 +110,14 @@ export const api = {
       provider: 'mercadopago';
       configured: boolean;
       publicKey: string | null;
-      supports: { pix: boolean; creditCard: boolean; debitCard: boolean };
+      supports: {
+        pix: boolean;
+        creditCard: boolean;
+        debitCard: boolean;
+        prepaidCard: boolean;
+        ticket: boolean;
+        wallet: boolean;
+      };
     }>('/api/payments/config');
   },
   createMpPixPayment(payload: {
@@ -136,7 +143,7 @@ export const api = {
     });
   },
   createMpCardPayment(payload: {
-    cardType: 'credit' | 'debit';
+    cardType: 'credit' | 'debit' | 'prepaid';
     token?: string;
     payment_method_id?: string;
     issuer_id?: string | number;
@@ -161,17 +168,73 @@ export const api = {
       body: JSON.stringify(payload),
     });
   },
+  createMpTicketPayment(payload: {
+    payment_method_id?: string;
+    payer?: {
+      email?: string;
+      first_name?: string;
+      last_name?: string;
+      identification?: { type: string; number: string };
+      address?: {
+        zip_code?: string;
+        street_name?: string;
+        street_number?: string;
+        neighborhood?: string;
+        city?: string;
+        federal_unit?: string;
+      };
+    };
+    cep?: string;
+    subtotal: number;
+    discount: number;
+    shipping: number;
+    total: number;
+    items: CartItem[];
+  }) {
+    return apiRequest<{
+      ok: boolean;
+      demo: boolean;
+      orderCode: string;
+      paymentId: string;
+      barcode: string;
+      ticketUrl: string;
+      expiresAt: string | null;
+      total: number;
+    }>('/api/payments/mp/ticket', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+  createMpPreference(payload: {
+    cep?: string;
+    subtotal: number;
+    discount: number;
+    shipping: number;
+    total: number;
+    items: CartItem[];
+  }) {
+    return apiRequest<{
+      ok: boolean;
+      demo: boolean;
+      orderCode: string;
+      preferenceId: string;
+      initPoint: string;
+    }>('/api/payments/mp/preference', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
   checkMpPaymentStatus(orderCode: string) {
     return apiRequest<{ paid: boolean; order: OrderRecord }>(
       `/api/payments/mp/status/${encodeURIComponent(orderCode)}`
     );
   },
-  confirmDemoPixPayment(orderCode: string) {
+  confirmDemoPixPayment(orderCode: string, captureMethod = 'pix') {
     return apiRequest<{ ok: boolean; paid: boolean; order: OrderRecord }>(
       '/api/payments/demo/confirm',
       {
         method: 'POST',
-        body: JSON.stringify({ orderCode }),
+        body: JSON.stringify({ orderCode, captureMethod }),
       }
     );
   },
@@ -201,6 +264,7 @@ export const api = {
   },
   verifyInfinitePayPayment(payload: {
     order_nsu: string;
+    payment_id?: string;
     transaction_nsu?: string;
     slug?: string;
     capture_method?: string;

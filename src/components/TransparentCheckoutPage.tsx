@@ -1,22 +1,27 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  Barcode,
+  Check,
   CheckCircle2,
   ChevronDown,
   Copy,
   CreditCard,
+  ExternalLink,
   Landmark,
   Loader2,
   Lock,
+  MessageCircle,
   QrCode,
   ShieldCheck,
   Sparkles,
+  Wallet,
 } from 'lucide-react';
 import { STORE_CONFIG } from '../data/storeConfig';
 import { hapticTap, spawnGlassRipple } from '../hooks/useAndroidUX';
 import { api, type UserProfile } from '../services/api';
 import type { CartItem, ShippingOption } from '../types';
-import { formatBRL, getPixPrice } from '../utils/format';
+import { buildWhatsAppUrl, formatBRL, getPixPrice } from '../utils/format';
 
 export interface TransparentCheckoutSummary {
   subtotal: number;
@@ -36,7 +41,7 @@ interface TransparentCheckoutPageProps {
   onNotify: (msg: string) => void;
 }
 
-type PaymentTab = 'pix' | 'credit' | 'debit';
+type PaymentTab = 'pix' | 'credit' | 'debit' | 'ticket' | 'wallet';
 
 declare global {
   interface Window {
@@ -138,8 +143,30 @@ export function TransparentCheckoutPage({
   const [brickLoading, setBrickLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  // Estado Boleto Bancário
+  const [ticketData, setTicketData] = useState<{
+    orderCode: string;
+    barcode: string;
+    ticketUrl: string;
+    expiresAt: string | null;
+    demo: boolean;
+    total: number;
+  } | null>(null);
+  const [ticketSubmitting, setTicketSubmitting] = useState(false);
+
+  // Estado Carteira Mercado Pago (Saldo / Débito / Cartões salvos / Linha de Crédito)
+  const [walletLoading, setWalletLoading] = useState(false);
+  const [walletData, setWalletData] = useState<{
+    orderCode: string;
+    preferenceId: string;
+    initPoint: string;
+    demo: boolean;
+  } | null>(null);
+
   const brickControllerRef = useRef<{ unmount: () => void } | null>(null);
+  const walletControllerRef = useRef<{ unmount: () => void } | null>(null);
   const pixRequestedRef = useRef(false);
+  const walletRequestedRef = useRef(false);
 
   const discountedSub = Math.max(0, summary.subtotal - summary.couponDiscount);
   const shippingCost = summary.shipping?.price ?? 0;
@@ -221,9 +248,10 @@ export function TransparentCheckoutPage({
     };
   }, [tab, pixData, onPaymentApproved]);
 
-  // Monta o Payment Brick oficial do Mercado Pago (Crédito / Débito) quando MP_PUBLIC_KEY está configurada
+  // Monta o Payment Brick oficial do Mercado Pago (Crédito / Débito+Pré-pago / Boleto)
   useEffect(() => {
-    if ((tab !== 'credit' && tab !== 'debit') || !mpConfig?.configured || !mpConfig.publicKey) {
+    const isBrickTab = tab === 'credit' || tab === 'debit' || (tab === 'ticket' && !ticketData);
+    if (!isBrickTab || !mpConfig?.configured || !mpConfig.publicKey) {
       return;
     }
 
@@ -231,7 +259,10 @@ export function TransparentCheckoutPage({
     setBrickLoading(true);
     setErrorMsg(null);
 
-    const containerId = `mp-card-brick-${tab}`;
+    const containerId = `mp-payment-brick-${tab}`;
+    const userNameParts = (user?.name || '').trim().split(/\s+/);
+    const payerFirstName = userNameParts[0] || undefined;
+    const payerLastName = userNameParts.slice(1).join(' ') || undefined;
 
     loadMercadoPagoSdk()
       .then(async () => {
@@ -242,11 +273,39 @@ export function TransparentCheckoutPage({
         const mp = new window.MercadoPago(mpConfig.publicKey, { locale: 'pt-BR' });
         const bricksBuilder = mp.bricks();
 
+        const paymentMethods =
+          tab === 'credit'
+            ? {
+                creditCard: 'all',
+                maxInstallments: STORE_CONFIG.maxInstallments,
+              }
+            : tab === 'debit'
+            ? {
+                debitCard: 'all',
+                prepaidCard: 'all',
+                maxInstallments: 1,
+              }
+            : {
+                ticket: 'all',
+              };
+
         const controller = await bricksBuilder.create('payment', containerId, {
           initialization: {
             amount: cardTotal,
             payer: {
               email: user?.email || 'pedido@nex3d.com.br',
+              ...(payerFirstName ? { firstName: payerFirstName } : {}),
+              ...(payerLastName ? { lastName: payerLastName } : {}),
+              ...(user?.cep
+                ? {
+                    address: {
+                      zipCode: user.cep.replace(/\D/g, ''),
+                      neighborhood: user.neighborhood || undefined,
+                      city: 'São Luís',
+                      federalUnit: 'MA',
+                    },
+                  }
+                : {}),
             },
           },
           customization: {
@@ -263,32 +322,84 @@ export function TransparentCheckoutPage({
                   borderRadiusMedium: '12px',
                 },
               },
+              texts:
+                tab === 'debit'
+                  ? { formTitle: 'Cartão de débito ou pré-pago' }
+                  : tab === 'ticket'
+                  ? { formTitle: 'Boleto bancário', formSubmit: 'Gerar boleto bancário' }
+                  : { formTitle: 'Cartão de crédito' },
             },
-            paymentMethods:
-              tab === 'credit'
-                ? {
-                    creditCard: 'all',
-                    maxInstallments: STORE_CONFIG.maxInstallments,
-                  }
-                : {
-                    debitCard: 'all',
-                    maxInstallments: 1,
-                  },
+            paymentMethods,
           },
           callbacks: {
             onReady: () => {
               if (active) setBrickLoading(false);
             },
-            onSubmit: async ({ formData }: { formData: Record<string, unknown> }) => {
+            onSubmit: async ({
+              selectedPaymentMethod,
+              formData,
+            }: {
+              selectedPaymentMethod?: string;
+              formData: Record<string, unknown>;
+            }) => {
               setErrorMsg(null);
               try {
+                if (tab === 'ticket' || selectedPaymentMethod === 'ticket') {
+                  const res = await api.createMpTicketPayment({
+                    payment_method_id: String(formData.payment_method_id || 'bolbradesco'),
+                    payer: formData.payer as {
+                      email?: string;
+                      first_name?: string;
+                      last_name?: string;
+                      identification?: { type: string; number: string };
+                      address?: {
+                        zip_code?: string;
+                        street_name?: string;
+                        street_number?: string;
+                        neighborhood?: string;
+                        city?: string;
+                        federal_unit?: string;
+                      };
+                    },
+                    cep: summary.cep,
+                    subtotal: summary.subtotal,
+                    discount: summary.couponDiscount,
+                    shipping: shippingCost,
+                    total: cardTotal,
+                    items,
+                  });
+                  sessionStorage.setItem('nex3d_pending_order', res.orderCode);
+                  setTicketData({
+                    orderCode: res.orderCode,
+                    barcode: res.barcode,
+                    ticketUrl: res.ticketUrl,
+                    expiresAt: res.expiresAt,
+                    demo: res.demo,
+                    total: res.total,
+                  });
+                  hapticTap([14, 24, 14]);
+                  onNotify('Boleto gerado! Copie o código de barras ou abra o PDF.');
+                  return;
+                }
+
+                const resolvedCardType: 'credit' | 'debit' | 'prepaid' =
+                  selectedPaymentMethod === 'prepaid_card'
+                    ? 'prepaid'
+                    : selectedPaymentMethod === 'debit_card'
+                    ? 'debit'
+                    : tab === 'debit'
+                    ? 'debit'
+                    : 'credit';
+
                 const res = await api.createMpCardPayment({
-                  cardType: tab === 'debit' ? 'debit' : 'credit',
+                  cardType: resolvedCardType,
                   token: String(formData.token || ''),
                   payment_method_id: String(formData.payment_method_id || ''),
                   issuer_id: formData.issuer_id as string | number | undefined,
-                  installments: Number(formData.installments || 1),
-                  payer: formData.payer as { email?: string; identification?: { type: string; number: string } } | undefined,
+                  installments: resolvedCardType === 'credit' ? Number(formData.installments || 1) : 1,
+                  payer: formData.payer as
+                    | { email?: string; identification?: { type: string; number: string } }
+                    | undefined,
                   cep: summary.cep,
                   subtotal: summary.subtotal,
                   discount: summary.couponDiscount,
@@ -300,7 +411,8 @@ export function TransparentCheckoutPage({
                 hapticTap([14, 28, 18]);
                 onPaymentApproved(res.orderCode);
               } catch (err) {
-                const msg = err instanceof Error ? err.message : 'Cartão recusado. Tente novamente.';
+                const msg =
+                  err instanceof Error ? err.message : 'Não foi possível concluir o pagamento.';
                 setErrorMsg(msg);
                 throw err;
               }
@@ -313,7 +425,7 @@ export function TransparentCheckoutPage({
               if (errObj?.type === 'critical') {
                 setErrorMsg(
                   errObj.message ||
-                    'Não foi possível carregar o formulário de cartão. Verifique se as credenciais do Mercado Pago no .env estão ativas.'
+                    'Não foi possível carregar este meio de pagamento. Tente outra aba ou recarregue.'
                 );
               }
             },
@@ -329,7 +441,7 @@ export function TransparentCheckoutPage({
       .catch((err) => {
         if (active) {
           setBrickLoading(false);
-          setErrorMsg(err instanceof Error ? err.message : 'Erro ao carregar formulário do cartão.');
+          setErrorMsg(err instanceof Error ? err.message : 'Erro ao carregar formulário de pagamento.');
         }
       });
 
@@ -344,31 +456,153 @@ export function TransparentCheckoutPage({
         brickControllerRef.current = null;
       }
     };
-  }, [tab, mpConfig, cardTotal, user?.email, summary, shippingCost, items, onPaymentApproved]);
+  }, [tab, ticketData, mpConfig, cardTotal, user, summary, shippingCost, items, onPaymentApproved, onNotify]);
 
-  async function handleCopyPix() {
-    if (!pixData?.qrCode) return;
+  // Cria a preferência e monta o Wallet Brick quando o cliente abre a aba Mercado Pago
+  const prepareWallet = useCallback(async () => {
+    if (items.length === 0) return;
+    setErrorMsg(null);
+    setWalletLoading(true);
+    try {
+      const res = await api.createMpPreference({
+        cep: summary.cep,
+        subtotal: summary.subtotal,
+        discount: summary.couponDiscount,
+        shipping: shippingCost,
+        total: cardTotal,
+        items,
+      });
+      sessionStorage.setItem('nex3d_pending_order', res.orderCode);
+      setWalletData({
+        orderCode: res.orderCode,
+        preferenceId: res.preferenceId,
+        initPoint: res.initPoint,
+        demo: res.demo,
+      });
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Erro ao preparar Mercado Pago.');
+    } finally {
+      setWalletLoading(false);
+    }
+  }, [items, summary, shippingCost, cardTotal]);
+
+  useEffect(() => {
+    if (
+      tab === 'wallet' &&
+      !walletData &&
+      !walletLoading &&
+      !walletRequestedRef.current &&
+      items.length > 0 &&
+      mpConfig !== null
+    ) {
+      walletRequestedRef.current = true;
+      prepareWallet();
+    }
+  }, [tab, walletData, walletLoading, items.length, mpConfig, prepareWallet]);
+
+  useEffect(() => {
+    if (
+      tab !== 'wallet' ||
+      !walletData ||
+      walletData.demo ||
+      !mpConfig?.configured ||
+      !mpConfig.publicKey
+    ) {
+      return;
+    }
+    let active = true;
+    loadMercadoPagoSdk()
+      .then(async () => {
+        if (!active || !window.MercadoPago || !mpConfig.publicKey) return;
+        const container = document.getElementById('mp-wallet-brick');
+        if (container) container.innerHTML = '';
+        const mp = new window.MercadoPago(mpConfig.publicKey, { locale: 'pt-BR' });
+        const controller = await mp.bricks().create('wallet', 'mp-wallet-brick', {
+          initialization: {
+            preferenceId: walletData.preferenceId,
+            redirectMode: 'self',
+          },
+        });
+        if (active) walletControllerRef.current = controller;
+        else controller.unmount();
+      })
+      .catch(() => {
+        // botão direto de fallback continua visível
+      });
+    return () => {
+      active = false;
+      if (walletControllerRef.current) {
+        try {
+          walletControllerRef.current.unmount();
+        } catch {
+          // ignora
+        }
+        walletControllerRef.current = null;
+      }
+    };
+  }, [tab, walletData, mpConfig]);
+
+  async function handleCopyText(text: string, successMsg: string) {
+    if (!text) return;
     hapticTap(10);
     try {
-      await navigator.clipboard.writeText(pixData.qrCode);
-      onNotify('Código Pix Copia e Cola copiado!');
+      await navigator.clipboard.writeText(text);
+      onNotify(successMsg);
     } catch {
-      onNotify('Selecione e copie o código Pix na tela.');
+      onNotify('Selecione e copie o código na tela.');
     }
   }
 
-  async function handleConfirmDemoPix() {
-    if (!pixData) return;
+  async function handleCopyPix() {
+    if (!pixData?.qrCode) return;
+    await handleCopyText(pixData.qrCode, 'Código Pix Copia e Cola copiado!');
+  }
+
+  async function handleGenerateDemoTicket() {
+    setErrorMsg(null);
+    setTicketSubmitting(true);
+    try {
+      const res = await api.createMpTicketPayment({
+        cep: summary.cep,
+        subtotal: summary.subtotal,
+        discount: summary.couponDiscount,
+        shipping: shippingCost,
+        total: cardTotal,
+        items,
+      });
+      sessionStorage.setItem('nex3d_pending_order', res.orderCode);
+      setTicketData({
+        orderCode: res.orderCode,
+        barcode: res.barcode,
+        ticketUrl: res.ticketUrl,
+        expiresAt: res.expiresAt,
+        demo: res.demo,
+        total: res.total,
+      });
+      onNotify('Boleto de demonstração gerado!');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Erro ao gerar boleto.');
+    } finally {
+      setTicketSubmitting(false);
+    }
+  }
+
+  async function handleConfirmDemoOrder(orderCode: string, captureMethod: string) {
     setConfirmingDemo(true);
     try {
-      await api.confirmDemoPixPayment(pixData.orderCode);
+      await api.confirmDemoPixPayment(orderCode, captureMethod);
       hapticTap([14, 28, 18]);
-      onPaymentApproved(pixData.orderCode);
+      onPaymentApproved(orderCode);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Erro ao confirmar demonstração.');
     } finally {
       setConfirmingDemo(false);
     }
+  }
+
+  async function handleConfirmDemoPix() {
+    if (!pixData) return;
+    await handleConfirmDemoOrder(pixData.orderCode, 'pix');
   }
 
   async function handleDemoCardSubmit(e: React.FormEvent) {
@@ -449,7 +683,7 @@ export function TransparentCheckoutPage({
               <div className="account-card__head">
                 <div className="account-region-pill liquid-glass-pill">
                   <ShieldCheck size={13} />
-                  <span>Pague direto aqui · Sem redirecionamento</span>
+                  <span>Checkout seguro · Pix, cartões, boleto e Mercado Pago</span>
                 </div>
                 <h1 className="account-card__title">Como você quer pagar?</h1>
               </div>
@@ -466,8 +700,8 @@ export function TransparentCheckoutPage({
                 </div>
               )}
 
-              {/* 3 Abas: Pix / Crédito / Débito */}
-              <div className="pay-tabs liquid-glass-tile" role="tablist" aria-label="Forma de pagamento">
+              {/* 5 Abas: Pix / Crédito / Débito+Pré-pago / Boleto / Mercado Pago */}
+              <div className="pay-tabs pay-tabs--five liquid-glass-tile" role="tablist" aria-label="Forma de pagamento">
                 <button
                   type="button"
                   role="tab"
@@ -499,7 +733,7 @@ export function TransparentCheckoutPage({
                 >
                   <CreditCard size={18} />
                   <span>Crédito</span>
-                  <span className="pay-tab__sub">até 6x</span>
+                  <span className="pay-tab__sub">até {STORE_CONFIG.maxInstallments}x</span>
                 </button>
 
                 <button
@@ -516,7 +750,41 @@ export function TransparentCheckoutPage({
                 >
                   <Landmark size={18} />
                   <span>Débito</span>
-                  <span className="pay-tab__sub">na hora</span>
+                  <span className="pay-tab__sub">e pré-pago</span>
+                </button>
+
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === 'ticket'}
+                  className={`pay-tab pay-tab--wide ripple-host ${tab === 'ticket' ? 'pay-tab--active' : ''}`}
+                  onClick={(e) => {
+                    spawnGlassRipple(e);
+                    hapticTap(8);
+                    setErrorMsg(null);
+                    setTab('ticket');
+                  }}
+                >
+                  <Barcode size={18} />
+                  <span>Boleto</span>
+                  <span className="pay-tab__sub">1–2 dias úteis</span>
+                </button>
+
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === 'wallet'}
+                  className={`pay-tab pay-tab--wide ripple-host ${tab === 'wallet' ? 'pay-tab--active' : ''}`}
+                  onClick={(e) => {
+                    spawnGlassRipple(e);
+                    hapticTap(8);
+                    setErrorMsg(null);
+                    setTab('wallet');
+                  }}
+                >
+                  <Wallet size={18} />
+                  <span>Mercado Pago</span>
+                  <span className="pay-tab__sub">saldo e débito</span>
                 </button>
               </div>
 
@@ -630,18 +898,67 @@ export function TransparentCheckoutPage({
                 </div>
               )}
 
-              {/* ABA 2 & 3: CARTÃO DE CRÉDITO OU DÉBITO TRANSPARENTE */}
+              {/* ABA 2 & 3: CARTÃO DE CRÉDITO OU DÉBITO / PRÉ-PAGO TRANSPARENTE */}
               {(tab === 'credit' || tab === 'debit') && (
                 <div className="anim-fade-soft" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  <div className="pay-brands">
+                    {tab === 'credit' ? (
+                      <>
+                        <span>Visa</span>
+                        <span>Mastercard</span>
+                        <span>Elo</span>
+                        <span>Amex</span>
+                        <span className="pay-brands__accent">Até {STORE_CONFIG.maxInstallments}x sem juros</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Elo Débito / Caixa</span>
+                        <span>Visa Pré-pago</span>
+                        <span>Master Pré-pago</span>
+                        <span className="pay-brands__accent">À vista na hora</span>
+                      </>
+                    )}
+                  </div>
+
+                  {tab === 'debit' && (
+                    <div className="pay-note">
+                      Aceita <strong>Elo Débito</strong> (incl. Caixa Virtual) e cartões{' '}
+                      <strong>pré-pago / débito virtual</strong> Visa, Mastercard e Elo. Se o seu
+                      banco pedir validação extra no débito Visa/Master, use{' '}
+                      <button
+                        type="button"
+                        className="account-link-btn"
+                        onClick={() => {
+                          setErrorMsg(null);
+                          setTab('wallet');
+                        }}
+                      >
+                        Mercado Pago
+                      </button>{' '}
+                      ou{' '}
+                      <button
+                        type="button"
+                        className="account-link-btn"
+                        onClick={() => {
+                          setErrorMsg(null);
+                          setTab('pix');
+                        }}
+                      >
+                        Pix (-5%)
+                      </button>
+                      .
+                    </div>
+                  )}
+
                   {mpConfig?.configured ? (
                     <div>
                       {brickLoading && (
                         <div style={{ textAlign: 'center', padding: 28, color: 'var(--ink-muted)' }}>
                           <Loader2 size={24} className="spin" style={{ margin: '0 auto 8px' }} />
-                          Carregando pagamento seguro com cartão ({tab === 'credit' ? 'Crédito' : 'Débito'})...
+                          Carregando pagamento seguro com cartão ({tab === 'credit' ? 'Crédito' : 'Débito / Pré-pago'})...
                         </div>
                       )}
-                      <div key={tab} id={`mp-card-brick-${tab}`} />
+                      <div key={tab} id={`mp-payment-brick-${tab}`} />
                     </div>
                   ) : (
                     <form onSubmit={handleDemoCardSubmit} className="account-form">
@@ -796,6 +1113,228 @@ export function TransparentCheckoutPage({
                       </button>
                     </form>
                   )}
+                </div>
+              )}
+
+              {/* ABA 4: BOLETO BANCÁRIO */}
+              {tab === 'ticket' && (
+                <div className="anim-fade-soft" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  {ticketData ? (
+                    <div className="pix-box liquid-glass-tile">
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', gap: 8 }}>
+                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.76rem', color: 'var(--nex-cyan)' }}>
+                          PEDIDO #{ticketData.orderCode}
+                        </span>
+                        <span className="pix-live-pill" style={{ color: '#FBBF24' }}>
+                          Boleto gerado
+                        </span>
+                      </div>
+
+                      <Barcode size={58} color="#00AEFF" strokeWidth={1.4} />
+
+                      <div style={{ textAlign: 'center' }}>
+                        <div style={{ fontSize: '0.82rem', color: 'var(--ink-muted)' }}>
+                          Valor do boleto bancário
+                        </div>
+                        <div style={{ fontFamily: 'var(--font-display)', fontSize: '1.65rem', fontWeight: 800, color: '#FFFFFF' }}>
+                          {formatBRL(ticketData.total)}
+                        </div>
+                        {ticketData.expiresAt && (
+                          <div style={{ fontSize: '0.76rem', color: 'var(--ink-secondary)', marginTop: 2 }}>
+                            Vencimento:{' '}
+                            {new Date(ticketData.expiresAt).toLocaleDateString('pt-BR')}
+                          </div>
+                        )}
+                      </div>
+
+                      {ticketData.barcode && (
+                        <div className="pix-copy-code">{ticketData.barcode}</div>
+                      )}
+
+                      <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                        {ticketData.barcode && (
+                          <button
+                            type="button"
+                            className="btn btn--primary btn--full ripple-host"
+                            style={{ minHeight: 48 }}
+                            onClick={(e) => {
+                              spawnGlassRipple(e);
+                              handleCopyText(
+                                ticketData.barcode,
+                                'Código de barras do boleto copiado!'
+                              );
+                            }}
+                          >
+                            <Copy size={17} />
+                            Copiar código do boleto
+                          </button>
+                        )}
+
+                        {ticketData.ticketUrl && (
+                          <a
+                            href={ticketData.ticketUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="btn btn--outline btn--full"
+                          >
+                            <ExternalLink size={16} />
+                            Abrir / baixar boleto em PDF
+                          </a>
+                        )}
+
+                        <a
+                          href={buildWhatsAppUrl(
+                            `Olá NEX3D! Gerei o boleto do pedido *#${ticketData.orderCode}* (${formatBRL(
+                              ticketData.total
+                            )}) e quero acompanhar por aqui.`
+                          )}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="btn btn--whatsapp btn--full btn--sm"
+                        >
+                          <MessageCircle size={16} />
+                          Acompanhar no WhatsApp
+                        </a>
+
+                        {ticketData.demo && (
+                          <button
+                            type="button"
+                            disabled={confirmingDemo}
+                            className="btn btn--outline btn--full btn--sm"
+                            onClick={() => handleConfirmDemoOrder(ticketData.orderCode, 'ticket')}
+                          >
+                            <CheckCircle2 size={15} />
+                            Simular boleto aprovado (Teste)
+                          </button>
+                        )}
+                      </div>
+
+                      <p style={{ fontSize: '0.76rem', color: 'var(--ink-muted)', textAlign: 'center' }}>
+                        A compensação do boleto leva de 1 a 2 dias úteis. Assim que o banco confirmar,
+                        seu pedido entra automaticamente na fila de impressão 3D.
+                      </p>
+                    </div>
+                  ) : mpConfig?.configured ? (
+                    <>
+                      <div className="pay-note">
+                        Pague em qualquer banco, app ou lotérica. Compensação em <strong>1 a 2 dias úteis</strong> — para aprovação na hora e 5% OFF, prefira{' '}
+                        <button
+                          type="button"
+                          className="account-link-btn"
+                          onClick={() => {
+                            setErrorMsg(null);
+                            setTab('pix');
+                          }}
+                        >
+                          Pix
+                        </button>
+                        .
+                      </div>
+                      {brickLoading && (
+                        <div style={{ textAlign: 'center', padding: 28, color: 'var(--ink-muted)' }}>
+                          <Loader2 size={24} className="spin" style={{ margin: '0 auto 8px' }} />
+                          Carregando emissão de boleto bancário...
+                        </div>
+                      )}
+                      <div key="ticket" id="mp-payment-brick-ticket" />
+                    </>
+                  ) : (
+                    <div className="pix-box liquid-glass-tile" style={{ textAlign: 'center' }}>
+                      <Barcode size={48} color="#00AEFF" strokeWidth={1.5} />
+                      <div style={{ fontSize: '0.88rem', color: 'var(--ink-secondary)', maxWidth: '40ch' }}>
+                        Gere um boleto de demonstração no valor de{' '}
+                        <strong style={{ color: '#FFFFFF' }}>{formatBRL(cardTotal)}</strong>.
+                      </div>
+                      <button
+                        type="button"
+                        disabled={ticketSubmitting}
+                        className="btn btn--primary btn--full"
+                        onClick={handleGenerateDemoTicket}
+                      >
+                        {ticketSubmitting ? 'Gerando...' : 'Gerar boleto (Demonstração)'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* ABA 5: CARTEIRA MERCADO PAGO (SALDO, DÉBITO, CARTÕES SALVOS, LINHA DE CRÉDITO) */}
+              {tab === 'wallet' && (
+                <div className="anim-fade-soft" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  <div className="pix-box liquid-glass-tile" style={{ alignItems: 'stretch', gap: 16 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                      <span className="wallet-icon-badge">
+                        <Wallet size={22} />
+                      </span>
+                      <div>
+                        <strong style={{ fontFamily: 'var(--font-display)', fontSize: '1rem', display: 'block', color: '#FFFFFF' }}>
+                          Pague com sua conta Mercado Pago
+                        </strong>
+                        <span style={{ fontSize: '0.78rem', color: 'var(--ink-secondary)' }}>
+                          Todas as opções da sua conta em 1 toque · Retorno automático para a NEX3D
+                        </span>
+                      </div>
+                    </div>
+
+                    <ul className="wallet-benefits">
+                      <li>
+                        <Check size={15} color="#4ADE80" />
+                        <span>Saldo disponível em conta Mercado Pago</span>
+                      </li>
+                      <li>
+                        <Check size={15} color="#4ADE80" />
+                        <span>Cartão de débito (Visa, Mastercard e Elo) e pré-pago</span>
+                      </li>
+                      <li>
+                        <Check size={15} color="#4ADE80" />
+                        <span>Cartões já salvos na sua conta em até {STORE_CONFIG.maxInstallments}x</span>
+                      </li>
+                      <li>
+                        <Check size={15} color="#4ADE80" />
+                        <span>Linha de Crédito (parcelado sem cartão, sujeito à conta)</span>
+                      </li>
+                    </ul>
+
+                    {walletLoading || (!walletData && !errorMsg) ? (
+                      <div style={{ textAlign: 'center', padding: '18px 0', color: 'var(--ink-secondary)' }}>
+                        <Loader2 size={24} className="spin" color="#00AEFF" style={{ margin: '0 auto 8px' }} />
+                        Preparando checkout Mercado Pago...
+                      </div>
+                    ) : !walletData ? (
+                      <button
+                        type="button"
+                        className="btn btn--primary btn--full"
+                        onClick={() => {
+                          walletRequestedRef.current = true;
+                          prepareWallet();
+                        }}
+                      >
+                        Tentar novamente
+                      </button>
+                    ) : walletData.demo ? (
+                      <div className="pay-note" style={{ textAlign: 'center' }}>
+                        Configure as credenciais de produção do Mercado Pago para habilitar o botão
+                        oficial de carteira Mercado Pago.
+                      </div>
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                        <div id="mp-wallet-brick" />
+                        {walletData.initPoint && (
+                          <a
+                            href={walletData.initPoint}
+                            className="btn btn--outline btn--full btn--sm ripple-host"
+                            onClick={(e) => {
+                              spawnGlassRipple(e);
+                              hapticTap(10);
+                            }}
+                          >
+                            <ExternalLink size={15} />
+                            Abrir página direta do Mercado Pago · {formatBRL(cardTotal)}
+                          </a>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
             </div>

@@ -537,9 +537,9 @@ export function Footer() {
           <div>
             <div className="footer-col__title">Pagamento & Garantia</div>
             <p style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)', lineHeight: 1.6 }}>
-              Pix instantâneo com <strong>5% OFF</strong>, cartão em até{' '}
-              <strong>{STORE_CONFIG.maxInstallments}x sem juros</strong> e garantia de reposição
-              contra avarias no transporte.
+              Pix instantâneo com <strong>5% OFF</strong>, crédito em até{' '}
+              <strong>{STORE_CONFIG.maxInstallments}x sem juros</strong>, débito, pré-pago, boleto,
+              Mercado Pago e garantia de reposição contra avarias no transporte.
             </p>
             <div
               className="liquid-glass-pill"
