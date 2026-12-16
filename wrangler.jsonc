@@ -3,11 +3,17 @@
   // No deploy pelo painel Cloudflare (conectado ao GitHub):
   //   Build command:  npm run build
   //   Deploy command: npx wrangler deploy
-  // Link grátis automático: https://nex3d.<seu-subdominio>.workers.dev
+  // Link grátis ativo: https://nex3d.guilhermeicaro7270.workers.dev
   "name": "nex3d",
   "main": "./worker/index.js",
-  "compatibility_date": "2026-12-01",
+  "compatibility_date": "2026-12-16",
   "workers_dev": true,
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
   // Mantém as variáveis/segredos (MP_PUBLIC_KEY, MP_ACCESS_TOKEN, PUBLIC_SITE_URL)
   // configurados no painel do Cloudflare a cada novo deploy
   "keep_vars": true,
@@ -20,12 +26,11 @@
       "/webhook-infinitepay"
     ]
   },
-  // Auto-provisioning: na primeira publicação o Cloudflare cria (e depois sempre
-  // reutiliza) o banco D1 chamado "nex3d-db" ligado em env.DB.
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "nex3d-db"
+      "database_name": "nex3d-db",
+      "database_id": "5410a927-50ae-48fe-b085-a588134ffca6"
     }
   ]
 }
