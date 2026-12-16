@@ -1,0 +1,31 @@
+{
+  // Configuração oficial do Cloudflare Workers + Assets estáticos + Banco D1 (SQLite)
+  // No deploy pelo painel Cloudflare (conectado ao GitHub):
+  //   Build command:  npm run build
+  //   Deploy command: npx wrangler deploy
+  // Link grátis automático: https://nex3d.<seu-subdominio>.workers.dev
+  "name": "nex3d",
+  "main": "./worker/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  // Mantém as variáveis/segredos (MP_PUBLIC_KEY, MP_ACCESS_TOKEN, PUBLIC_SITE_URL)
+  // configurados no painel do Cloudflare a cada novo deploy
+  "keep_vars": true,
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": [
+      "/api/*",
+      "/webhook-infinitepay"
+    ]
+  },
+  // Auto-provisioning: na primeira publicação o Cloudflare cria (e depois sempre
+  // reutiliza) o banco D1 chamado "nex3d-db" ligado em env.DB.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "nex3d-db"
+    }
+  ]
+}
