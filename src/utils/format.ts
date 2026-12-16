@@ -59,3 +59,61 @@ export function buildWhatsAppUrl(message: string): string {
   const encoded = encodeURIComponent(message);
   return `https://wa.me/${STORE_CONFIG.whatsappNumber}?text=${encoded}`;
 }
+
+export const ORDER_EXPIRY_MS = 5 * 60 * 1000;
+
+export function parseOrderUtcMs(raw?: string | null): number {
+  if (!raw) return 0;
+  const s = String(raw).trim();
+  const iso = s.includes('T')
+    ? s.endsWith('Z') || /[+-]\d{2}:?\d{2}$/.test(s)
+      ? s
+      : `${s}Z`
+    : `${s.replace(' ', 'T')}Z`;
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) ? ms : 0;
+}
+
+export function getOrderExpiresAtMs(order: {
+  expiresAt?: string | null;
+  createdAt?: string | null;
+}): number {
+  if (order.expiresAt) {
+    const parsed = parseOrderUtcMs(order.expiresAt);
+    if (parsed > 0) return parsed;
+  }
+  const created = parseOrderUtcMs(order.createdAt);
+  return created > 0 ? created + ORDER_EXPIRY_MS : 0;
+}
+
+export function formatCountdown(totalSeconds: number): string {
+  const clamped = Math.max(0, Math.floor(totalSeconds));
+  const mins = Math.floor(clamped / 60);
+  const secs = clamped % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+export function formatOrderDate(raw?: string | null): string {
+  const ms = parseOrderUtcMs(raw);
+  if (!ms) return '';
+  return new Date(ms).toLocaleString('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+export function formatPaymentMethodLabel(raw?: string | null): string {
+  const key = String(raw || '').toLowerCase();
+  if (key === 'pix' || key === 'bank_transfer') return 'Pix';
+  if (key === 'credit_card') return 'Cartão de Crédito';
+  if (key === 'debit_card') return 'Cartão de Débito';
+  if (key === 'prepaid_card') return 'Cartão Pré-pago';
+  if (key === 'ticket' || key === 'bolbradesco') return 'Boleto Bancário';
+  if (key === 'account_money') return 'Saldo Mercado Pago';
+  if (key.includes('mercadopago')) return 'Mercado Pago';
+  if (key === 'infinitepay') return 'InfinitePay';
+  return key ? key.toUpperCase() : 'Não informado';
+}

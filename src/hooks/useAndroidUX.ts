@@ -2,6 +2,81 @@ import { useEffect, useRef, useState } from 'react';
 import type React from 'react';
 
 /**
+ * Bloqueia gestos e atalhos de zoom (pinça, duplo toque, Ctrl+scroll e Ctrl+ / - / 0)
+ * no celular e no PC, mantendo a rolagem normal.
+ */
+export function installZoomLock() {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  const w = window as Window & { __nex3dZoomLocked?: boolean };
+  if (w.__nex3dZoomLocked) return;
+  w.__nex3dZoomLocked = true;
+
+  // Bloqueia Ctrl/Cmd + scroll e pinça no trackpad (PC/Mac)
+  window.addEventListener(
+    'wheel',
+    (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+      }
+    },
+    { passive: false }
+  );
+
+  // Bloqueia atalhos Ctrl/Cmd + (+, -, =, 0)
+  window.addEventListener('keydown', (e: KeyboardEvent) => {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    if (
+      e.key === '+' ||
+      e.key === '-' ||
+      e.key === '=' ||
+      e.key === '_' ||
+      e.key === '0' ||
+      e.code === 'NumpadAdd' ||
+      e.code === 'NumpadSubtract' ||
+      e.code === 'Numpad0'
+    ) {
+      e.preventDefault();
+    }
+  });
+
+  // Bloqueia gesturestart/change/end (WebKit/Safari)
+  const blockGesture = (e: Event) => e.preventDefault();
+  document.addEventListener('gesturestart', blockGesture, { passive: false });
+  document.addEventListener('gesturechange', blockGesture, { passive: false });
+  document.addEventListener('gestureend', blockGesture, { passive: false });
+
+  // Bloqueia pinça multi-toque (mobile)
+  document.addEventListener(
+    'touchmove',
+    (e: TouchEvent) => {
+      if (e.touches.length > 1) {
+        e.preventDefault();
+      }
+    },
+    { passive: false }
+  );
+
+  // Bloqueia duplo toque para zoom (preservando toques rápidos em controles interativos)
+  let lastTouchEnd = 0;
+  document.addEventListener(
+    'touchend',
+    (e: TouchEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && target.closest('button, a, input, select, textarea, label')) {
+        lastTouchEnd = Date.now();
+        return;
+      }
+      const now = Date.now();
+      if (now - lastTouchEnd <= 300) {
+        e.preventDefault();
+      }
+      lastTouchEnd = now;
+    },
+    { passive: false }
+  );
+}
+
+/**
  * Feedback háptico nativo em dispositivos Android (ignorado silenciosamente onde não suportado).
  */
 export function hapticTap(pattern: number | number[] = 10) {

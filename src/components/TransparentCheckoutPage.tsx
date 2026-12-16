@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  Ban,
   Barcode,
   Check,
   CheckCircle2,
   ChevronDown,
+  Clock,
   Copy,
   CreditCard,
   ExternalLink,
@@ -12,16 +14,25 @@ import {
   Loader2,
   Lock,
   MessageCircle,
+  Package,
   QrCode,
+  RotateCcw,
   ShieldCheck,
   Sparkles,
   Wallet,
 } from 'lucide-react';
 import { STORE_CONFIG } from '../data/storeConfig';
 import { hapticTap, spawnGlassRipple } from '../hooks/useAndroidUX';
-import { api, type UserProfile } from '../services/api';
+import { api, type OrderRecord, type UserProfile } from '../services/api';
 import type { CartItem, ShippingOption } from '../types';
-import { buildWhatsAppUrl, formatBRL, getPixPrice } from '../utils/format';
+import {
+  buildWhatsAppUrl,
+  formatBRL,
+  formatCountdown,
+  getOrderExpiresAtMs,
+  getPixPrice,
+  parseOrderUtcMs,
+} from '../utils/format';
 
 export interface TransparentCheckoutSummary {
   subtotal: number;
@@ -36,7 +47,10 @@ interface TransparentCheckoutPageProps {
   user: UserProfile | null;
   items: CartItem[];
   summary: TransparentCheckoutSummary;
+  resumeOrderCode?: string | null;
   onBackToStore: () => void;
+  onGoToOrders: () => void;
+  onReorderItems: (items: CartItem[]) => void;
   onPaymentApproved: (orderCode: string) => void;
   onNotify: (msg: string) => void;
 }
@@ -111,7 +125,10 @@ export function TransparentCheckoutPage({
   user,
   items,
   summary,
+  resumeOrderCode = null,
   onBackToStore,
+  onGoToOrders,
+  onReorderItems,
   onPaymentApproved,
   onNotify,
 }: TransparentCheckoutPageProps) {
@@ -163,16 +180,61 @@ export function TransparentCheckoutPage({
     demo: boolean;
   } | null>(null);
 
+  const [resuming, setResuming] = useState(Boolean(resumeOrderCode));
+  const [resumeLoaded, setResumeLoaded] = useState(!resumeOrderCode);
+  const [resumedOrder, setResumedOrder] = useState<OrderRecord | null>(null);
+  const [resumeError, setResumeError] = useState<string | null>(null);
+  const [activeOrderCode, setActiveOrderCode] = useState<string | null>(resumeOrderCode);
+  const [expiresAtMs, setExpiresAtMs] = useState<number>(0);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [orderCanceled, setOrderCanceled] = useState(false);
+
   const brickControllerRef = useRef<{ unmount: () => void } | null>(null);
   const walletControllerRef = useRef<{ unmount: () => void } | null>(null);
   const pixRequestedRef = useRef(false);
   const walletRequestedRef = useRef(false);
+  const expireNotifiedRef = useRef(false);
 
-  const discountedSub = Math.max(0, summary.subtotal - summary.couponDiscount);
-  const shippingCost = summary.shipping?.price ?? 0;
+  const activeItems = useMemo(
+    () => (resumedOrder ? resumedOrder.items : items),
+    [resumedOrder, items]
+  );
+
+  const activeSummary = useMemo<TransparentCheckoutSummary>(() => {
+    if (!resumedOrder) return summary;
+    const isPix = resumedOrder.paymentMethod === 'pix';
+    const estCouponDiscount = isPix
+      ? Math.max(0, Number((resumedOrder.discount - resumedOrder.subtotal * STORE_CONFIG.pixDiscountRate).toFixed(2)))
+      : Math.max(0, resumedOrder.discount);
+    return {
+      subtotal: resumedOrder.subtotal,
+      couponCode: null,
+      couponDiscount: estCouponDiscount,
+      shipping:
+        resumedOrder.shipping > 0
+          ? {
+              id: 'local',
+              label: 'Entrega Local São Luís',
+              carrier: 'Motoboy',
+              eta: 'Mesmo dia',
+              price: resumedOrder.shipping,
+            }
+          : null,
+      cep: resumedOrder.cep || '',
+      total: Math.max(0, resumedOrder.subtotal - estCouponDiscount + resumedOrder.shipping),
+    };
+  }, [resumedOrder, summary]);
+
+  const discountedSub = Math.max(0, activeSummary.subtotal - activeSummary.couponDiscount);
+  const shippingCost = activeSummary.shipping?.price ?? 0;
   const cardTotal = Number((discountedSub + shippingCost).toFixed(2));
-  const pixTotal = Number((getPixPrice(discountedSub) + shippingCost).toFixed(2));
+  const pixTotal =
+    resumedOrder && resumedOrder.paymentMethod === 'pix'
+      ? Number(resumedOrder.total.toFixed(2))
+      : Number((getPixPrice(discountedSub) + shippingCost).toFixed(2));
   const activeTotal = tab === 'pix' ? pixTotal : cardTotal;
+  const remainingSec =
+    expiresAtMs > 0 && !orderCanceled ? Math.max(0, Math.ceil((expiresAtMs - nowMs) / 1000)) : 0;
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
@@ -182,21 +244,119 @@ export function TransparentCheckoutPage({
       .catch(() => setMpConfig({ configured: false, publicKey: null }));
   }, []);
 
+  // Quando abre /pagamento?pedido=NX-..., carrega e valida o pedido em andamento
+  useEffect(() => {
+    if (!resumeOrderCode) {
+      setResuming(false);
+      setResumeLoaded(true);
+      return;
+    }
+    let active = true;
+    setResuming(true);
+    setResumeError(null);
+    api
+      .getOrderByCode(resumeOrderCode)
+      .then((res) => {
+        if (!active) return;
+        const ord = res.order;
+        setResumedOrder(ord);
+        setActiveOrderCode(ord.orderCode);
+        if (ord.paymentStatus === 'paid') {
+          onPaymentApproved(ord.orderCode);
+          return;
+        }
+        const expMs = getOrderExpiresAtMs(ord);
+        if (ord.paymentStatus === 'canceled' || (expMs > 0 && expMs <= Date.now())) {
+          setOrderCanceled(true);
+          setExpiresAtMs(0);
+          return;
+        }
+        if (expMs > 0) setExpiresAtMs(expMs);
+        sessionStorage.setItem('nex3d_pending_order', ord.orderCode);
+        if (ord.paymentMethod === 'pix' && ord.pixQrCode) {
+          pixRequestedRef.current = true;
+          setPixData({
+            orderCode: ord.orderCode,
+            qrCode: ord.pixQrCode,
+            qrCodeBase64: ord.pixQrBase64 || '',
+            demo: String(ord.mpPaymentId || '').startsWith('DEMO-'),
+            total: ord.total,
+          });
+          setTab('pix');
+        } else if (ord.paymentMethod === 'ticket' && ord.pixQrCode) {
+          setTicketData({
+            orderCode: ord.orderCode,
+            barcode: ord.pixQrCode,
+            ticketUrl: ord.receiptUrl || '',
+            expiresAt: ord.expiresAt || null,
+            demo: String(ord.mpPaymentId || '').startsWith('DEMO-'),
+            total: ord.total,
+          });
+          setTab('ticket');
+        } else if (ord.paymentMethod === 'credit_card') {
+          setTab('credit');
+        } else if (ord.paymentMethod === 'debit_card' || ord.paymentMethod === 'prepaid_card') {
+          setTab('debit');
+        } else if (ord.paymentMethod === 'mercadopago' || ord.paymentMethod === 'account_money') {
+          setTab('wallet');
+        }
+      })
+      .catch((err) => {
+        if (!active) return;
+        setResumeError(err instanceof Error ? err.message : 'Não foi possível carregar este pedido.');
+      })
+      .finally(() => {
+        if (active) {
+          setResuming(false);
+          setResumeLoaded(true);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [resumeOrderCode, onPaymentApproved]);
+
+  // Cronômetro regressivo de 5 minutos ao vivo
+  useEffect(() => {
+    if (expiresAtMs <= 0 || orderCanceled) return;
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [expiresAtMs, orderCanceled]);
+
+  // Cancela automaticamente assim que o relógio bate 00:00
+  useEffect(() => {
+    if (expiresAtMs <= 0 || orderCanceled || nowMs < expiresAtMs) return;
+    setOrderCanceled(true);
+    sessionStorage.removeItem('nex3d_pending_order');
+    if (activeOrderCode && !expireNotifiedRef.current) {
+      expireNotifiedRef.current = true;
+      api.checkMpPaymentStatus(activeOrderCode).catch(() => {});
+    }
+  }, [expiresAtMs, nowMs, orderCanceled, activeOrderCode]);
+
   // Gera o QR Code Pix automaticamente assim que abre na aba Pix!
   const generatePix = useCallback(async () => {
-    if (items.length === 0) return;
+    if (activeItems.length === 0 || orderCanceled) return;
     setErrorMsg(null);
     setPixLoading(true);
     try {
       const res = await api.createMpPixPayment({
-        cep: summary.cep,
-        subtotal: summary.subtotal,
-        discount: summary.couponDiscount + discountedSub * STORE_CONFIG.pixDiscountRate,
+        resumeOrderCode: activeOrderCode || undefined,
+        cep: activeSummary.cep,
+        subtotal: activeSummary.subtotal,
+        discount: activeSummary.couponDiscount + discountedSub * STORE_CONFIG.pixDiscountRate,
         shipping: shippingCost,
         total: pixTotal,
-        items,
+        items: activeItems,
       });
       sessionStorage.setItem('nex3d_pending_order', res.orderCode);
+      setActiveOrderCode(res.orderCode);
+      if (res.expiresAt) {
+        const ms = parseOrderUtcMs(res.expiresAt);
+        if (ms > 0) setExpiresAtMs(ms);
+      } else {
+        setExpiresAtMs(Date.now() + 5 * 60 * 1000);
+      }
       setPixData({
         orderCode: res.orderCode,
         qrCode: res.qrCode,
@@ -205,34 +365,47 @@ export function TransparentCheckoutPage({
         total: res.total,
       });
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Erro ao gerar código Pix.');
+      const msg = err instanceof Error ? err.message : 'Erro ao gerar código Pix.';
+      if (msg.toLowerCase().includes('cancelado')) {
+        setOrderCanceled(true);
+      }
+      setErrorMsg(msg);
     } finally {
       setPixLoading(false);
     }
-  }, [items, summary, discountedSub, shippingCost, pixTotal]);
+  }, [activeItems, activeSummary, activeOrderCode, discountedSub, shippingCost, pixTotal, orderCanceled]);
 
   useEffect(() => {
     if (
+      resumeLoaded &&
+      !orderCanceled &&
+      !resumeError &&
       tab === 'pix' &&
       !pixData &&
       !pixLoading &&
       !pixRequestedRef.current &&
-      items.length > 0 &&
+      activeItems.length > 0 &&
       mpConfig !== null
     ) {
       pixRequestedRef.current = true;
       generatePix();
     }
-  }, [tab, pixData, pixLoading, items.length, mpConfig, generatePix]);
+  }, [resumeLoaded, orderCanceled, resumeError, tab, pixData, pixLoading, activeItems.length, mpConfig, generatePix]);
 
   // Polling automático de confirmação Pix a cada 3 segundos
   useEffect(() => {
-    if (tab !== 'pix' || !pixData) return;
+    if (tab !== 'pix' || !pixData || orderCanceled) return;
     let cancelled = false;
     const interval = window.setInterval(async () => {
       if (cancelled) return;
       try {
         const st = await api.checkMpPaymentStatus(pixData.orderCode);
+        if (st.canceled && !cancelled) {
+          window.clearInterval(interval);
+          setOrderCanceled(true);
+          sessionStorage.removeItem('nex3d_pending_order');
+          return;
+        }
         if (st.paid && !cancelled) {
           window.clearInterval(interval);
           hapticTap([14, 28, 18, 28, 22]);
@@ -246,12 +419,12 @@ export function TransparentCheckoutPage({
       cancelled = true;
       window.clearInterval(interval);
     };
-  }, [tab, pixData, onPaymentApproved]);
+  }, [tab, pixData, orderCanceled, onPaymentApproved]);
 
   // Monta o Payment Brick oficial do Mercado Pago (Crédito / Débito+Pré-pago / Boleto)
   useEffect(() => {
     const isBrickTab = tab === 'credit' || tab === 'debit' || (tab === 'ticket' && !ticketData);
-    if (!isBrickTab || !mpConfig?.configured || !mpConfig.publicKey) {
+    if (!resumeLoaded || orderCanceled || !isBrickTab || !mpConfig?.configured || !mpConfig.publicKey) {
       return;
     }
 
@@ -346,6 +519,7 @@ export function TransparentCheckoutPage({
               try {
                 if (tab === 'ticket' || selectedPaymentMethod === 'ticket') {
                   const res = await api.createMpTicketPayment({
+                    resumeOrderCode: activeOrderCode || undefined,
                     payment_method_id: String(formData.payment_method_id || 'bolbradesco'),
                     payer: formData.payer as {
                       email?: string;
@@ -361,14 +535,21 @@ export function TransparentCheckoutPage({
                         federal_unit?: string;
                       };
                     },
-                    cep: summary.cep,
-                    subtotal: summary.subtotal,
-                    discount: summary.couponDiscount,
+                    cep: activeSummary.cep,
+                    subtotal: activeSummary.subtotal,
+                    discount: activeSummary.couponDiscount,
                     shipping: shippingCost,
                     total: cardTotal,
-                    items,
+                    items: activeItems,
                   });
                   sessionStorage.setItem('nex3d_pending_order', res.orderCode);
+                  setActiveOrderCode(res.orderCode);
+                  if (res.expiresAt) {
+                    const ms = parseOrderUtcMs(res.expiresAt);
+                    if (ms > 0) setExpiresAtMs(ms);
+                  } else {
+                    setExpiresAtMs(Date.now() + 5 * 60 * 1000);
+                  }
                   setTicketData({
                     orderCode: res.orderCode,
                     barcode: res.barcode,
@@ -392,6 +573,7 @@ export function TransparentCheckoutPage({
                     : 'credit';
 
                 const res = await api.createMpCardPayment({
+                  resumeOrderCode: activeOrderCode || undefined,
                   cardType: resolvedCardType,
                   token: String(formData.token || ''),
                   payment_method_id: String(formData.payment_method_id || ''),
@@ -400,12 +582,12 @@ export function TransparentCheckoutPage({
                   payer: formData.payer as
                     | { email?: string; identification?: { type: string; number: string } }
                     | undefined,
-                  cep: summary.cep,
-                  subtotal: summary.subtotal,
-                  discount: summary.couponDiscount,
+                  cep: activeSummary.cep,
+                  subtotal: activeSummary.subtotal,
+                  discount: activeSummary.couponDiscount,
                   shipping: shippingCost,
                   total: cardTotal,
-                  items,
+                  items: activeItems,
                 });
                 sessionStorage.setItem('nex3d_pending_order', res.orderCode);
                 hapticTap([14, 28, 18]);
@@ -456,23 +638,31 @@ export function TransparentCheckoutPage({
         brickControllerRef.current = null;
       }
     };
-  }, [tab, ticketData, mpConfig, cardTotal, user, summary, shippingCost, items, onPaymentApproved, onNotify]);
+  }, [tab, ticketData, mpConfig, cardTotal, user, activeSummary, shippingCost, activeItems, activeOrderCode, resumeLoaded, orderCanceled, onPaymentApproved, onNotify]);
 
   // Cria a preferência e monta o Wallet Brick quando o cliente abre a aba Mercado Pago
   const prepareWallet = useCallback(async () => {
-    if (items.length === 0) return;
+    if (activeItems.length === 0 || orderCanceled) return;
     setErrorMsg(null);
     setWalletLoading(true);
     try {
       const res = await api.createMpPreference({
-        cep: summary.cep,
-        subtotal: summary.subtotal,
-        discount: summary.couponDiscount,
+        resumeOrderCode: activeOrderCode || undefined,
+        cep: activeSummary.cep,
+        subtotal: activeSummary.subtotal,
+        discount: activeSummary.couponDiscount,
         shipping: shippingCost,
         total: cardTotal,
-        items,
+        items: activeItems,
       });
       sessionStorage.setItem('nex3d_pending_order', res.orderCode);
+      setActiveOrderCode(res.orderCode);
+      if (res.expiresAt) {
+        const ms = parseOrderUtcMs(res.expiresAt);
+        if (ms > 0) setExpiresAtMs(ms);
+      } else {
+        setExpiresAtMs(Date.now() + 5 * 60 * 1000);
+      }
       setWalletData({
         orderCode: res.orderCode,
         preferenceId: res.preferenceId,
@@ -480,25 +670,29 @@ export function TransparentCheckoutPage({
         demo: res.demo,
       });
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Erro ao preparar Mercado Pago.');
+      const msg = err instanceof Error ? err.message : 'Erro ao preparar Mercado Pago.';
+      if (msg.toLowerCase().includes('cancelado')) setOrderCanceled(true);
+      setErrorMsg(msg);
     } finally {
       setWalletLoading(false);
     }
-  }, [items, summary, shippingCost, cardTotal]);
+  }, [activeItems, activeSummary, activeOrderCode, shippingCost, cardTotal, orderCanceled]);
 
   useEffect(() => {
     if (
+      resumeLoaded &&
+      !orderCanceled &&
       tab === 'wallet' &&
       !walletData &&
       !walletLoading &&
       !walletRequestedRef.current &&
-      items.length > 0 &&
+      activeItems.length > 0 &&
       mpConfig !== null
     ) {
       walletRequestedRef.current = true;
       prepareWallet();
     }
-  }, [tab, walletData, walletLoading, items.length, mpConfig, prepareWallet]);
+  }, [resumeLoaded, orderCanceled, tab, walletData, walletLoading, activeItems.length, mpConfig, prepareWallet]);
 
   useEffect(() => {
     if (
@@ -563,14 +757,22 @@ export function TransparentCheckoutPage({
     setTicketSubmitting(true);
     try {
       const res = await api.createMpTicketPayment({
-        cep: summary.cep,
-        subtotal: summary.subtotal,
-        discount: summary.couponDiscount,
+        resumeOrderCode: activeOrderCode || undefined,
+        cep: activeSummary.cep,
+        subtotal: activeSummary.subtotal,
+        discount: activeSummary.couponDiscount,
         shipping: shippingCost,
         total: cardTotal,
-        items,
+        items: activeItems,
       });
       sessionStorage.setItem('nex3d_pending_order', res.orderCode);
+      setActiveOrderCode(res.orderCode);
+      if (res.expiresAt) {
+        const ms = parseOrderUtcMs(res.expiresAt);
+        if (ms > 0) setExpiresAtMs(ms);
+      } else {
+        setExpiresAtMs(Date.now() + 5 * 60 * 1000);
+      }
       setTicketData({
         orderCode: res.orderCode,
         barcode: res.barcode,
@@ -620,14 +822,15 @@ export function TransparentCheckoutPage({
     setCardSubmitting(true);
     try {
       const res = await api.createMpCardPayment({
+        resumeOrderCode: activeOrderCode || undefined,
         cardType: tab === 'debit' ? 'debit' : 'credit',
         installments: tab === 'debit' ? 1 : installments,
-        cep: summary.cep,
-        subtotal: summary.subtotal,
-        discount: summary.couponDiscount,
+        cep: activeSummary.cep,
+        subtotal: activeSummary.subtotal,
+        discount: activeSummary.couponDiscount,
         shipping: shippingCost,
         total: cardTotal,
-        items,
+        items: activeItems,
       });
       sessionStorage.setItem('nex3d_pending_order', res.orderCode);
       hapticTap([14, 28, 18]);
@@ -666,7 +869,63 @@ export function TransparentCheckoutPage({
       </header>
 
       <main className="container checkout-page__main">
-        {items.length === 0 ? (
+        {resuming ? (
+          <div className="account-card liquid-glass-sheet" style={{ textAlign: 'center', marginInline: 'auto' }}>
+            <Loader2 size={30} className="spin" color="#00AEFF" style={{ margin: '0 auto 10px' }} />
+            <h1 className="account-card__title">Carregando seu pedido...</h1>
+            <p className="account-card__subtitle">Verificando status e tempo restante de pagamento.</p>
+          </div>
+        ) : resumeError ? (
+          <div className="account-card liquid-glass-sheet" style={{ textAlign: 'center', marginInline: 'auto' }}>
+            <h1 className="account-card__title">Pedido indisponível</h1>
+            <p className="account-card__subtitle">{resumeError}</p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <button type="button" className="btn btn--primary btn--full" onClick={onGoToOrders}>
+                <Package size={16} />
+                Voltar para Meus Pedidos
+              </button>
+              <button type="button" className="btn btn--outline btn--full" onClick={onBackToStore}>
+                Voltar ao catálogo
+              </button>
+            </div>
+          </div>
+        ) : orderCanceled ? (
+          <div className="account-card liquid-glass-sheet anim-hero-in" style={{ textAlign: 'center', marginInline: 'auto', alignItems: 'center' }}>
+            <div className="payment-seal payment-seal--canceled">
+              <Ban size={34} />
+            </div>
+            <h1 className="account-card__title">Pedido cancelado</h1>
+            <p className="account-card__subtitle" style={{ maxWidth: '44ch', marginInline: 'auto' }}>
+              {activeOrderCode
+                ? `O pedido #${activeOrderCode} passou de 5 minutos sem pagamento e foi cancelado automaticamente. Não é possível retomá-lo.`
+                : 'O prazo de 5 minutos sem pagamento expirou e este pedido foi cancelado automaticamente.'}
+            </p>
+            <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 10, marginTop: 6 }}>
+              {activeItems.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn--primary btn--full ripple-host"
+                  style={{ minHeight: 50 }}
+                  onClick={(e) => {
+                    spawnGlassRipple(e);
+                    hapticTap(10);
+                    onReorderItems(activeItems);
+                  }}
+                >
+                  <RotateCcw size={16} />
+                  Pedir novamente
+                </button>
+              )}
+              <button type="button" className="btn btn--outline btn--full" onClick={onGoToOrders}>
+                <Package size={16} />
+                Ver em Meus Pedidos
+              </button>
+              <button type="button" className="btn btn--ghost-dark btn--full" onClick={onBackToStore}>
+                Voltar para a loja
+              </button>
+            </div>
+          </div>
+        ) : activeItems.length === 0 ? (
           <div className="account-card liquid-glass-sheet" style={{ textAlign: 'center', marginInline: 'auto' }}>
             <h1 className="account-card__title">Sua sacola está vazia</h1>
             <p className="account-card__subtitle">
@@ -687,6 +946,17 @@ export function TransparentCheckoutPage({
                 </div>
                 <h1 className="account-card__title">Como você quer pagar?</h1>
               </div>
+
+              {expiresAtMs > 0 && (
+                <div className={`checkout-timer-bar ${remainingSec <= 60 ? 'checkout-timer-bar--urgent' : ''}`}>
+                  <Clock size={16} style={{ flexShrink: 0 }} />
+                  <span>
+                    <strong>Pagamento em andamento</strong> · Conclua em{' '}
+                    <strong>{formatCountdown(remainingSec)}</strong> ou o pedido será cancelado
+                    automaticamente.
+                  </span>
+                </div>
+              )}
 
               {mpConfig && !mpConfig.configured && (
                 <div className="mp-demo-banner">
@@ -1346,12 +1616,12 @@ export function TransparentCheckoutPage({
                   Resumo do pedido
                 </h2>
                 <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.72rem', color: 'var(--nex-cyan)' }}>
-                  {items.reduce((a, b) => a + b.quantity, 0)} item(ns)
+                  {activeItems.reduce((a, b) => a + b.quantity, 0)} item(ns)
                 </span>
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                {items.map((item) => (
+                {activeItems.map((item) => (
                   <div
                     key={item.cartKey}
                     style={{
@@ -1392,12 +1662,12 @@ export function TransparentCheckoutPage({
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: '0.84rem' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--ink-secondary)' }}>
                   <span>Subtotal</span>
-                  <span>{formatBRL(summary.subtotal)}</span>
+                  <span>{formatBRL(activeSummary.subtotal)}</span>
                 </div>
-                {summary.couponDiscount > 0 && (
+                {activeSummary.couponDiscount > 0 && (
                   <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--success)' }}>
-                    <span>Cupom ({summary.couponCode})</span>
-                    <span>−{formatBRL(summary.couponDiscount)}</span>
+                    <span>{activeSummary.couponCode ? `Cupom (${activeSummary.couponCode})` : 'Desconto'}</span>
+                    <span>−{formatBRL(activeSummary.couponDiscount)}</span>
                   </div>
                 )}
                 {tab === 'pix' && (

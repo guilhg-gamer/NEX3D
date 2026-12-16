@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, ChevronDown, SlidersHorizontal } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { CheckCircle2, ChevronDown, Loader2, SlidersHorizontal } from 'lucide-react';
 import { AccountPage, type AccountRoute } from './components/AccountPage';
 import { CartDrawer } from './components/CartDrawer';
 import {
@@ -45,6 +45,24 @@ type SortOption = 'featured' | 'price-asc' | 'price-desc' | 'newest';
 
 const CART_STORAGE_KEY = 'nex3d_cart_v1';
 const WISHLIST_STORAGE_KEY = 'nex3d_wishlist_v1';
+const POST_AUTH_CHECKOUT_KEY = 'nex3d_post_auth_checkout';
+
+function loadSessionFlag(key: string): boolean {
+  try {
+    return sessionStorage.getItem(key) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function readResumeOrderCode(): string | null {
+  try {
+    const code = new URLSearchParams(window.location.search).get('pedido');
+    return code && code.trim() ? code.trim().toUpperCase() : null;
+  } catch {
+    return null;
+  }
+}
 
 function loadStorage<T>(key: string, fallback: T): T {
   try {
@@ -78,6 +96,23 @@ export function App() {
     loadStorage<string[]>(WISHLIST_STORAGE_KEY, [])
   );
   const [user, setUser] = useState<UserProfile | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [postAuthCheckout, setPostAuthCheckout] = useState<boolean>(() =>
+    loadSessionFlag(POST_AUTH_CHECKOUT_KEY)
+  );
+  const [resumeOrderCode, setResumeOrderCode] = useState<string | null>(() =>
+    readResumeOrderCode()
+  );
+
+  const setPostAuthCheckoutFlag = useCallback((value: boolean) => {
+    setPostAuthCheckout(value);
+    try {
+      if (value) sessionStorage.setItem(POST_AUTH_CHECKOUT_KEY, '1');
+      else sessionStorage.removeItem(POST_AUTH_CHECKOUT_KEY);
+    } catch {
+      // ignora em navegação privada restrita
+    }
+  }, []);
 
   const [category, setCategory] = useState<CategoryId>('todos');
   const [materialFilter, setMaterialFilter] = useState<MaterialCode | 'todos'>('todos');
@@ -127,22 +162,41 @@ export function App() {
       })
       .catch(() => {
         // Silencioso se o backend estiver offline
+      })
+      .finally(() => {
+        setAuthChecked(true);
       });
   }, []);
 
   // Sincroniza botão Voltar do navegador / Android com a navegação entre loja e página de conta
   useEffect(() => {
-    const onPopState = () => setRoute(readInitialRoute());
+    const onPopState = () => {
+      setRoute(readInitialRoute());
+      setResumeOrderCode(readResumeOrderCode());
+    };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  function navigateTo(next: AppRoute) {
-    if (window.location.pathname !== next) {
-      window.history.pushState({}, '', next);
-    }
-    setRoute(next);
-  }
+  const navigateTo = useCallback(
+    (next: AppRoute, options?: { search?: string; preserveResume?: boolean }) => {
+      const targetUrl = `${next}${options?.search || ''}`;
+      const currentUrl = `${window.location.pathname}${window.location.search}`;
+      if (currentUrl !== targetUrl) {
+        window.history.pushState({}, '', targetUrl);
+      }
+      if (next === '/' || next === '/minha-conta') {
+        setPostAuthCheckoutFlag(false);
+        if (!options?.preserveResume) {
+          setResumeOrderCode(null);
+        }
+      } else if (next !== '/pagamento' && !options?.preserveResume) {
+        // Mantém resumeOrderCode se estiver trocando entre /criar-conta e /entrar vindo do checkout
+      }
+      setRoute(next);
+    },
+    [setPostAuthCheckoutFlag]
+  );
 
   // Animações fluidas de scroll reveal (especialmente ricas no Android)
   useGlobalScrollReveal(`${route}-${category}-${materialFilter}-${sortBy}`);
@@ -316,12 +370,87 @@ export function App() {
     setCart((prev) => prev.filter((item) => item.cartKey !== cartKey));
   }
 
+  function handleRequireAuth(
+    target: '/criar-conta' | '/entrar',
+    summary?: TransparentCheckoutSummary
+  ) {
+    if (summary) setCheckoutSummary(summary);
+    setResumeOrderCode(null);
+    setPostAuthCheckoutFlag(true);
+    setCartOpen(false);
+    navigateTo(target, { preserveResume: true });
+    notify('Crie sua conta ou entre para finalizar a compra.');
+  }
+
   function handleOpenTransparentCheckout(summary: TransparentCheckoutSummary) {
     if (cart.length === 0) return;
+    if (!user) {
+      handleRequireAuth('/criar-conta', summary);
+      return;
+    }
+    setResumeOrderCode(null);
     setCheckoutSummary(summary);
     setCartOpen(false);
     navigateTo('/pagamento');
   }
+
+  function handleResumeOrder(orderCode: string) {
+    const clean = orderCode.trim().toUpperCase();
+    if (!clean) return;
+    setResumeOrderCode(clean);
+    navigateTo('/pagamento', {
+      search: `?pedido=${encodeURIComponent(clean)}`,
+      preserveResume: true,
+    });
+  }
+
+  function handleReorderItems(itemsToAdd: CartItem[]) {
+    if (!itemsToAdd || itemsToAdd.length === 0) {
+      navigateTo('/');
+      setCartOpen(true);
+      notify('Escolha as peças desejadas na loja para fazer um novo pedido.');
+      return;
+    }
+    setCart((prev) => {
+      const next = [...prev];
+      itemsToAdd.forEach((raw, idx) => {
+        const key =
+          raw.cartKey ||
+          `${raw.productId || raw.name || 'item'}__${raw.colorName || 'padrao'}__${raw.sizeLabel || 'M'}__${raw.finishLabel || '0.20mm'}__${idx}`;
+        const normalized: CartItem = {
+          ...raw,
+          cartKey: key,
+          quantity: Math.max(1, Number(raw.quantity) || 1),
+          unitPrice: Math.max(0, Number(raw.unitPrice) || 0),
+        };
+        const existingIdx = next.findIndex((i) => i.cartKey === key);
+        if (existingIdx >= 0) {
+          // Mantém a quantidade do pedido para não duplicar caso a sacola ainda contenha os itens
+          next[existingIdx] = { ...next[existingIdx], quantity: normalized.quantity };
+        } else {
+          next.push(normalized);
+        }
+      });
+      return next;
+    });
+    setResumeOrderCode(null);
+    navigateTo('/');
+    setCartOpen(true);
+    notify('Itens colocados na sacola! Agora você pode fazer um novo pedido.');
+  }
+
+  // Bloqueia acesso direto à rota /pagamento sem conta autenticada
+  useEffect(() => {
+    if (route === '/pagamento' && authChecked && !user) {
+      const pendingFromUrl = readResumeOrderCode();
+      if (pendingFromUrl) setResumeOrderCode(pendingFromUrl);
+      setPostAuthCheckoutFlag(true);
+      window.history.replaceState({}, '', '/criar-conta');
+      setRoute('/criar-conta');
+      setToastText('Crie sua conta ou entre para finalizar a compra.');
+      setToast('Crie sua conta ou entre para finalizar a compra.');
+    }
+  }, [route, authChecked, user, setPostAuthCheckoutFlag]);
 
   function handleMobileNav(tab: 'inicio' | 'loja' | 'sob-medida', anchor: string) {
     setMobileTab(tab);
@@ -341,27 +470,56 @@ export function App() {
       </div>
 
       {route === '/pagamento' ? (
-        <TransparentCheckoutPage
-          user={user}
-          items={cart}
-          summary={
-            checkoutSummary ?? {
-              subtotal: cart.reduce((acc, i) => acc + i.unitPrice * i.quantity, 0),
-              couponCode: null,
-              couponDiscount: 0,
-              shipping: null,
-              cep: user?.cep || '',
-              total: cart.reduce((acc, i) => acc + i.unitPrice * i.quantity, 0),
+        !authChecked || !user ? (
+          <div className="account-page">
+            <div className="account-page__inner" style={{ maxWidth: 460 }}>
+              <div
+                className="account-card liquid-glass"
+                style={{ textAlign: 'center', padding: '48px 28px' }}
+              >
+                <Loader2 size={28} className="spin" color="#00AEFF" style={{ margin: '0 auto 14px' }} />
+                <h2 className="account-card__title" style={{ fontSize: '1.15rem' }}>
+                  Verificando sua conta...
+                </h2>
+                <p className="account-card__subtitle" style={{ marginTop: 6 }}>
+                  É necessário estar conectado para acessar o pagamento.
+                </p>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <TransparentCheckoutPage
+            key={resumeOrderCode || 'new-checkout'}
+            user={user}
+            items={cart}
+            resumeOrderCode={resumeOrderCode}
+            summary={
+              checkoutSummary ?? {
+                subtotal: cart.reduce((acc, i) => acc + i.unitPrice * i.quantity, 0),
+                couponCode: null,
+                couponDiscount: 0,
+                shipping: null,
+                cep: user?.cep || '',
+                total: cart.reduce((acc, i) => acc + i.unitPrice * i.quantity, 0),
+              }
             }
-          }
-          onBackToStore={() => navigateTo('/')}
-          onPaymentApproved={(orderCode) => {
-            setCart([]);
-            window.history.pushState({}, '', `/pagamento-concluido?order_nsu=${encodeURIComponent(orderCode)}`);
-            setRoute('/pagamento-concluido');
-          }}
-          onNotify={notify}
-        />
+            onBackToStore={() => navigateTo('/')}
+            onGoToOrders={() => navigateTo('/minha-conta')}
+            onReorderItems={handleReorderItems}
+            onPaymentApproved={(orderCode) => {
+              setCart([]);
+              setResumeOrderCode(null);
+              setPostAuthCheckoutFlag(false);
+              window.history.pushState(
+                {},
+                '',
+                `/pagamento-concluido?order_nsu=${encodeURIComponent(orderCode)}`
+              );
+              setRoute('/pagamento-concluido');
+            }}
+            onNotify={notify}
+          />
+        )
       ) : route === '/pagamento-concluido' ? (
         <PaymentSuccessPage
           user={user}
@@ -374,15 +532,37 @@ export function App() {
         <AccountPage
           route={route}
           user={user}
-          onNavigate={navigateTo}
+          postAuthCheckout={postAuthCheckout}
+          onNavigate={(path) =>
+            navigateTo(path, { preserveResume: path === '/criar-conta' || path === '/entrar' })
+          }
           onAuthSuccess={(loggedUser, serverWishlist) => {
             setUser(loggedUser);
             const merged = Array.from(new Set([...serverWishlist, ...wishlist]));
             setWishlist(merged);
             api.syncWishlist(merged).catch(() => {});
+            if (postAuthCheckout) {
+              setPostAuthCheckoutFlag(false);
+              if (resumeOrderCode) {
+                navigateTo('/pagamento', {
+                  search: `?pedido=${encodeURIComponent(resumeOrderCode)}`,
+                  preserveResume: true,
+                });
+              } else {
+                navigateTo('/pagamento');
+              }
+            } else {
+              navigateTo('/minha-conta');
+            }
           }}
           onProfileUpdate={(updated) => setUser(updated)}
-          onLogout={() => setUser(null)}
+          onResumeOrder={handleResumeOrder}
+          onReorderItems={handleReorderItems}
+          onLogout={() => {
+            setUser(null);
+            setPostAuthCheckoutFlag(false);
+            setResumeOrderCode(null);
+          }}
           onNotify={notify}
         />
       ) : (
@@ -394,7 +574,11 @@ export function App() {
         onOpenCart={() => setCartOpen(true)}
         onOpenSearch={() => setSearchOpen(true)}
         onOpenWishlist={() => setWishlistOpen(true)}
-        onOpenAuth={() => navigateTo(user ? '/minha-conta' : '/entrar')}
+        onOpenAuth={() => {
+          setPostAuthCheckoutFlag(false);
+          setResumeOrderCode(null);
+          navigateTo(user ? '/minha-conta' : '/entrar');
+        }}
       />
 
       <main>
@@ -570,7 +754,11 @@ export function App() {
         user={user}
         onNavigate={handleMobileNav}
         onOpenCart={() => setCartOpen(true)}
-        onOpenAuth={() => navigateTo(user ? '/minha-conta' : '/entrar')}
+        onOpenAuth={() => {
+          setPostAuthCheckoutFlag(false);
+          setResumeOrderCode(null);
+          navigateTo(user ? '/minha-conta' : '/entrar');
+        }}
       />
 
       {/* Modais e Drawers */}
@@ -585,10 +773,12 @@ export function App() {
 
       <CartDrawer
         open={cartOpen}
+        user={user}
         items={cart}
         onClose={() => setCartOpen(false)}
         onUpdateQty={updateCartQty}
         onRemoveItem={removeCartItem}
+        onRequireAuth={handleRequireAuth}
         onProceedCheckout={handleOpenTransparentCheckout}
         onNotify={notify}
       />

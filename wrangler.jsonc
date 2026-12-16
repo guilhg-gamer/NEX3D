@@ -14,6 +14,10 @@
       "enabled": true
     }
   },
+  // Cancela automaticamente pedidos pendentes com mais de 5 minutos (mesmo sem acessos)
+  "triggers": {
+    "crons": ["*/5 * * * *"]
+  },
   // Mantém as variáveis/segredos (MP_PUBLIC_KEY, MP_ACCESS_TOKEN, PUBLIC_SITE_URL)
   // configurados no painel do Cloudflare a cada novo deploy
   "keep_vars": true,

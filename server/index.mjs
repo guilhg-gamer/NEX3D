@@ -55,6 +55,7 @@ const MIME_TYPES = {
 };
 const SESSION_COOKIE = 'nex3d_session';
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 30; // 30 dias
+const ORDER_EXPIRY_MS = 5 * 60 * 1000; // 5 minutos para pagar antes de cancelar automaticamente
 const MP_PUBLIC_KEY = (process.env.MP_PUBLIC_KEY || '').trim();
 const MP_ACCESS_TOKEN = (process.env.MP_ACCESS_TOKEN || '').trim();
 const MP_API_BASE = 'https://api.mercadopago.com';
@@ -154,8 +155,35 @@ for (const [col, def] of orderMigrations) {
   }
 }
 
+function parseSqlUtcMs(raw) {
+  if (!raw) return 0;
+  const s = String(raw).trim();
+  const iso = s.includes('T')
+    ? s.endsWith('Z') || /[+-]\d{2}:?\d{2}$/.test(s)
+      ? s
+      : `${s}Z`
+    : `${s.replace(' ', 'T')}Z`;
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) ? ms : 0;
+}
+
+function getOrderTiming(createdAt) {
+  const createdMs = parseSqlUtcMs(createdAt) || Date.now();
+  const expiresMs = createdMs + ORDER_EXPIRY_MS;
+  const remainingSeconds = Math.max(0, Math.ceil((expiresMs - Date.now()) / 1000));
+  return { expiresMs, expiresAt: new Date(expiresMs).toISOString(), remainingSeconds };
+}
+
 function formatOrderRow(r) {
   if (!r) return null;
+  const paymentStatus = r.payment_status || 'pending';
+  const timing = paymentStatus === 'pending' ? getOrderTiming(r.created_at) : null;
+  const normalizedStatus =
+    paymentStatus === 'canceled'
+      ? 'Cancelado'
+      : paymentStatus === 'pending'
+      ? 'Pagamento em andamento'
+      : r.status || 'Pagamento confirmado · Em produção';
   return {
     id: r.id,
     orderCode: r.order_code,
@@ -167,21 +195,126 @@ function formatOrderRow(r) {
     city: r.city || 'São Luís — MA',
     address: r.address || '',
     paymentMethod: r.capture_method || r.payment_method,
-    paymentStatus: r.payment_status || 'pending',
+    paymentStatus,
     checkoutUrl: r.checkout_url || '',
     invoiceSlug: r.invoice_slug || '',
     transactionNsu: r.transaction_nsu || '',
     receiptUrl: r.receipt_url || '',
+    pixQrCode: r.pix_qr_code || '',
+    pixQrBase64: r.pix_qr_base64 || '',
+    mpPaymentId: r.mp_payment_id || '',
     paidAmount: r.paid_amount || 0,
     paidAt: r.paid_at || null,
+    expiresAt: timing ? timing.expiresAt : null,
+    remainingSeconds: timing ? timing.remainingSeconds : 0,
     subtotal: r.subtotal,
     discount: r.discount,
     shipping: r.shipping,
     total: r.total,
-    status: r.status,
+    status: normalizedStatus,
     items: JSON.parse(r.items_json || '[]'),
     createdAt: r.created_at,
   };
+}
+
+async function cancelMpPaymentBestEffort(mpPaymentId) {
+  const id = String(mpPaymentId || '').trim();
+  if (!MP_ACCESS_TOKEN || !id || id.startsWith('DEMO-')) return;
+  try {
+    await fetch(`${MP_API_BASE}/v1/payments/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${MP_ACCESS_TOKEN}` },
+      body: JSON.stringify({ status: 'cancelled' }),
+    });
+  } catch {
+    // best-effort
+  }
+}
+
+async function expireStaleOrders() {
+  const rows = db
+    .prepare(
+      `SELECT order_code, mp_payment_id, capture_method, total
+       FROM orders
+       WHERE payment_status = 'pending'
+         AND datetime(created_at) <= datetime('now', '-5 minutes')
+       LIMIT 25`
+    )
+    .all();
+
+  for (const row of rows) {
+    const mpId = String(row.mp_payment_id || '').trim();
+    if (MP_ACCESS_TOKEN && mpId && !mpId.startsWith('DEMO-')) {
+      try {
+        const checkResp = await fetch(`${MP_API_BASE}/v1/payments/${encodeURIComponent(mpId)}`, {
+          headers: { Authorization: `Bearer ${MP_ACCESS_TOKEN}` },
+        });
+        const mpData = await checkResp.json().catch(() => ({}));
+        if (checkResp.ok && mpData.status === 'approved') {
+          markOrderPaid(row.order_code, {
+            transactionNsu: String(mpData.id),
+            captureMethod: mpData.payment_type_id || row.capture_method || 'pix',
+            paidAmount: Math.round(Number(mpData.transaction_amount || row.total) * 100),
+          });
+          continue;
+        }
+        await cancelMpPaymentBestEffort(mpId);
+      } catch {
+        // segue para cancelar no banco
+      }
+    }
+    db.prepare(
+      "UPDATE orders SET payment_status = 'canceled', status = 'Cancelado' WHERE order_code = ? AND payment_status = 'pending'"
+    ).run(row.order_code);
+  }
+}
+
+function resolveResumableOrder(res, auth, resumeOrderCode) {
+  const code = String(resumeOrderCode || '').trim();
+  if (!code) return { existingRow: null, orderCode: `NX-${new Date().getFullYear()}-${crypto.randomInt(100000, 999999)}`, failed: false };
+  const existing = db.prepare('SELECT * FROM orders WHERE order_code = ?').get(code);
+  if (!existing) { sendJson(res, 404, { error: 'Pedido não encontrado.' }); return { failed: true }; }
+  if (existing.user_id !== null && existing.user_id !== auth.user.id) { sendJson(res, 403, { error: 'Sem permissão para acessar este pedido.' }); return { failed: true }; }
+  if (existing.payment_status === 'paid') { sendJson(res, 409, { error: 'Este pedido já foi pago.' }); return { failed: true }; }
+  const timing = getOrderTiming(existing.created_at);
+  if (existing.payment_status === 'canceled' || timing.remainingSeconds <= 0) {
+    if (existing.payment_status === 'pending') {
+      db.prepare("UPDATE orders SET payment_status = 'canceled', status = 'Cancelado' WHERE order_code = ?").run(code);
+    }
+    sendJson(res, 410, { error: 'Este pedido foi cancelado após 5 minutos sem pagamento. Faça um novo pedido.', canceled: true });
+    return { failed: true };
+  }
+  return { existingRow: existing, orderCode: code, failed: false };
+}
+
+function upsertOrder(existingRow, f) {
+  if (existingRow) {
+    db.prepare(
+      `UPDATE orders
+       SET payment_method = ?, payment_status = ?, capture_method = ?, mp_payment_id = ?, transaction_nsu = ?,
+           pix_qr_code = ?, pix_qr_base64 = ?, receipt_url = ?, checkout_url = ?, paid_amount = ?, paid_at = ?,
+           subtotal = ?, discount = ?, shipping = ?, total = ?, status = ?, items_json = ?
+       WHERE order_code = ?`
+    ).run(
+      f.paymentMethod, f.paymentStatus, f.captureMethod, f.mpPaymentId ?? '', f.transactionNsu ?? '',
+      f.pixQrCode ?? '', f.pixQrBase64 ?? '', f.receiptUrl ?? '', f.checkoutUrl ?? '', f.paidAmount ?? 0, f.paidAt ?? null,
+      f.subtotal, f.discount, f.shipping, f.total, f.status, f.itemsJson, f.orderCode
+    );
+  } else {
+    db.prepare(
+      `INSERT INTO orders
+        (order_code, user_id, customer_name, customer_phone, customer_email, neighborhood, cep, city, address,
+         payment_method, payment_status, capture_method, mp_payment_id, transaction_nsu, pix_qr_code, pix_qr_base64,
+         receipt_url, checkout_url, paid_amount, paid_at, subtotal, discount, shipping, total, status, items_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'São Luís — MA', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      f.orderCode, f.userId, f.customerName, f.customerPhone, f.customerEmail, f.neighborhood, f.cep, f.address,
+      f.paymentMethod, f.paymentStatus, f.captureMethod, f.mpPaymentId ?? '', f.transactionNsu ?? '',
+      f.pixQrCode ?? '', f.pixQrBase64 ?? '', f.receiptUrl ?? '', f.checkoutUrl ?? '', f.paidAmount ?? 0, f.paidAt ?? null,
+      f.subtotal, f.discount, f.shipping, f.total, f.status, f.itemsJson
+    );
+  }
+  return formatOrderRow(db.prepare('SELECT * FROM orders WHERE order_code = ?').get(f.orderCode));
 }
 
 function formatBrazilPhoneE164(raw) {
@@ -411,6 +544,7 @@ const server = http.createServer(async (req, res) => {
   try {
     // Health check
     if (method === 'GET' && pathname === '/api/health') {
+      await expireStaleOrders();
       const usersCount = db.prepare('SELECT COUNT(*) AS c FROM users').get().c;
       const ordersCount = db.prepare('SELECT COUNT(*) AS c FROM orders').get().c;
       return sendJson(res, 200, {
@@ -442,24 +576,42 @@ const server = http.createServer(async (req, res) => {
 
     // Checkout Transparente — PIX Direto (Mercado Pago v1/payments ou Modo Demo local)
     if (method === 'POST' && pathname === '/api/payments/mp/pix') {
+      await expireStaleOrders();
       const auth = getAuthenticatedUser(req);
+      if (!auth) return sendJson(res, 401, { error: 'Faça login ou crie sua conta NEX3D para finalizar a compra.' });
       const body = await readJsonBody(req);
       const items = Array.isArray(body.items) ? body.items : [];
       if (items.length === 0) {
         return sendJson(res, 400, { error: 'Sua sacola está vazia.' });
+      }
+      const resolved = resolveResumableOrder(res, auth, body.resumeOrderCode);
+      if (resolved.failed) return;
+      const { existingRow, orderCode } = resolved;
+      if (
+        existingRow &&
+        existingRow.capture_method === 'pix' &&
+        existingRow.pix_qr_code &&
+        ((MP_ACCESS_TOKEN && !String(existingRow.mp_payment_id || '').startsWith('DEMO-')) ||
+          (!MP_ACCESS_TOKEN && String(existingRow.mp_payment_id || '').startsWith('DEMO-')))
+      ) {
+        const formatted = formatOrderRow(existingRow);
+        return sendJson(res, 200, {
+          ok: true, demo: !MP_ACCESS_TOKEN, orderCode: formatted.orderCode, paymentId: formatted.mpPaymentId,
+          qrCode: formatted.pixQrCode, qrCodeBase64: formatted.pixQrBase64, ticketUrl: formatted.receiptUrl,
+          total: formatted.total, expiresAt: formatted.expiresAt, remainingSeconds: formatted.remainingSeconds,
+        });
       }
 
       const subtotal = Number(body.subtotal || 0);
       const discount = Number(body.discount || 0);
       const shipping = Number(body.shipping || 0);
       const total = Number(Number(body.total || 0).toFixed(2));
-      const customerName = String(body.customerName || auth?.user.name || 'Cliente NEX3D').trim();
-      const customerPhone = String(body.customerPhone || auth?.user.phone || '').trim();
-      const customerEmail = String(body.customerEmail || auth?.user.email || 'pedido@nex3d.com.br').trim();
-      const neighborhood = String(body.neighborhood || auth?.user.neighborhood || '').trim();
-      const cep = String(body.cep || auth?.user.cep || '').trim();
-      const address = String(body.address || auth?.user.address || '').trim();
-      const orderCode = `NX-${new Date().getFullYear()}-${crypto.randomInt(100000, 999999)}`;
+      const customerName = String(body.customerName || auth.user.name || 'Cliente NEX3D').trim();
+      const customerPhone = String(body.customerPhone || auth.user.phone || '').trim();
+      const customerEmail = String(body.customerEmail || auth.user.email || 'pedido@nex3d.com.br').trim();
+      const neighborhood = String(body.neighborhood || auth.user.neighborhood || '').trim();
+      const cep = String(body.cep || auth.user.cep || '').trim();
+      const address = String(body.address || auth.user.address || '').trim();
 
       // Se as credenciais reais do Mercado Pago estiverem configuradas no .env:
       if (MP_ACCESS_TOKEN) {
@@ -492,7 +644,7 @@ const server = http.createServer(async (req, res) => {
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${MP_ACCESS_TOKEN}`,
-            'X-Idempotency-Key': orderCode,
+            'X-Idempotency-Key': existingRow ? `${orderCode}-pix-${Date.now()}` : orderCode,
           },
           body: JSON.stringify(mpBody),
         });
@@ -521,39 +673,17 @@ const server = http.createServer(async (req, res) => {
         const qrBase64 = String(txData.qr_code_base64 || '');
         const ticketUrl = String(txData.ticket_url || '');
 
-        db.prepare(
-          `INSERT INTO orders
-            (order_code, user_id, customer_name, customer_phone, customer_email, neighborhood, cep, city, address, payment_method, payment_status, capture_method, mp_payment_id, pix_qr_code, pix_qr_base64, receipt_url, subtotal, discount, shipping, total, status, items_json)
-           VALUES (?, ?, ?, ?, ?, ?, ?, 'São Luís — MA', ?, 'mercadopago', 'pending', 'pix', ?, ?, ?, ?, ?, ?, ?, ?, 'Aguardando pagamento Pix', ?)`
-        ).run(
-          orderCode,
-          auth ? auth.user.id : null,
-          customerName,
-          customerPhone,
-          customerEmail,
-          neighborhood,
-          cep,
-          address,
-          String(mpData.id),
-          qrCode,
-          qrBase64,
-          ticketUrl,
-          subtotal,
-          discount,
-          shipping,
-          total,
-          JSON.stringify(items)
-        );
+        if (existingRow?.mp_payment_id) await cancelMpPaymentBestEffort(existingRow.mp_payment_id);
+        const saved = upsertOrder(existingRow, {
+          orderCode, userId: auth.user.id, customerName, customerPhone, customerEmail, neighborhood, cep, address,
+          paymentMethod: 'mercadopago', paymentStatus: 'pending', captureMethod: 'pix', mpPaymentId: String(mpData.id),
+          pixQrCode: qrCode, pixQrBase64: qrBase64, receiptUrl: ticketUrl,
+          subtotal, discount, shipping, total, status: 'Pagamento em andamento', itemsJson: JSON.stringify(items),
+        });
 
         return sendJson(res, 201, {
-          ok: true,
-          demo: false,
-          orderCode,
-          paymentId: String(mpData.id),
-          qrCode,
-          qrCodeBase64: qrBase64,
-          ticketUrl,
-          total,
+          ok: true, demo: false, orderCode, paymentId: String(mpData.id), qrCode, qrCodeBase64: qrBase64,
+          ticketUrl, total, expiresAt: saved.expiresAt, remainingSeconds: saved.remainingSeconds,
         });
       }
 
@@ -562,48 +692,31 @@ const server = http.createServer(async (req, res) => {
         2
       )}5802BR5915NEX3D SAO LUIS6008SAO LUIS62120508${orderCode}6304NEX3`;
 
-      db.prepare(
-        `INSERT INTO orders
-          (order_code, user_id, customer_name, customer_phone, customer_email, neighborhood, cep, city, address, payment_method, payment_status, capture_method, mp_payment_id, pix_qr_code, subtotal, discount, shipping, total, status, items_json)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 'São Luís — MA', ?, 'mercadopago_demo', 'pending', 'pix', ?, ?, ?, ?, ?, ?, 'Aguardando pagamento Pix (Demo)', ?)`
-      ).run(
-        orderCode,
-        auth ? auth.user.id : null,
-        customerName,
-        customerPhone,
-        customerEmail,
-        neighborhood,
-        cep,
-        address,
-        `DEMO-${orderCode}`,
-        demoQrCode,
-        subtotal,
-        discount,
-        shipping,
-        total,
-        JSON.stringify(items)
-      );
+      const savedDemo = upsertOrder(existingRow, {
+        orderCode, userId: auth.user.id, customerName, customerPhone, customerEmail, neighborhood, cep, address,
+        paymentMethod: 'mercadopago_demo', paymentStatus: 'pending', captureMethod: 'pix', mpPaymentId: `DEMO-${orderCode}`,
+        pixQrCode: demoQrCode, subtotal, discount, shipping, total, status: 'Pagamento em andamento', itemsJson: JSON.stringify(items),
+      });
 
       return sendJson(res, 201, {
-        ok: true,
-        demo: true,
-        orderCode,
-        paymentId: `DEMO-${orderCode}`,
-        qrCode: demoQrCode,
-        qrCodeBase64: '',
-        ticketUrl: '',
-        total,
+        ok: true, demo: true, orderCode, paymentId: `DEMO-${orderCode}`, qrCode: demoQrCode, qrCodeBase64: '',
+        ticketUrl: '', total, expiresAt: savedDemo.expiresAt, remainingSeconds: savedDemo.remainingSeconds,
       });
     }
 
     // Checkout Transparente — Cartão de Crédito ou Débito (Mercado Pago SDK v2 Token ou Demo)
     if (method === 'POST' && pathname === '/api/payments/mp/card') {
+      await expireStaleOrders();
       const auth = getAuthenticatedUser(req);
+      if (!auth) return sendJson(res, 401, { error: 'Faça login ou crie sua conta NEX3D para finalizar a compra.' });
       const body = await readJsonBody(req);
       const items = Array.isArray(body.items) ? body.items : [];
       if (items.length === 0) {
         return sendJson(res, 400, { error: 'Sua sacola está vazia.' });
       }
+      const resolved = resolveResumableOrder(res, auth, body.resumeOrderCode);
+      if (resolved.failed) return;
+      const { existingRow, orderCode } = resolved;
 
       const cardType =
         body.cardType === 'debit'
@@ -615,15 +728,14 @@ const server = http.createServer(async (req, res) => {
       const discount = Number(body.discount || 0);
       const shipping = Number(body.shipping || 0);
       const total = Number(Number(body.total || 0).toFixed(2));
-      const customerName = String(body.customerName || auth?.user.name || 'Cliente NEX3D').trim();
-      const customerPhone = String(body.customerPhone || auth?.user.phone || '').trim();
+      const customerName = String(body.customerName || auth.user.name || 'Cliente NEX3D').trim();
+      const customerPhone = String(body.customerPhone || auth.user.phone || '').trim();
       const customerEmail = String(
-        body.payer?.email || body.customerEmail || auth?.user.email || 'pedido@nex3d.com.br'
+        body.payer?.email || body.customerEmail || auth.user.email || 'pedido@nex3d.com.br'
       ).trim();
-      const neighborhood = String(body.neighborhood || auth?.user.neighborhood || '').trim();
-      const cep = String(body.cep || auth?.user.cep || '').trim();
-      const address = String(body.address || auth?.user.address || '').trim();
-      const orderCode = `NX-${new Date().getFullYear()}-${crypto.randomInt(100000, 999999)}`;
+      const neighborhood = String(body.neighborhood || auth.user.neighborhood || '').trim();
+      const cep = String(body.cep || auth.user.cep || '').trim();
+      const address = String(body.address || auth.user.address || '').trim();
 
       if (MP_ACCESS_TOKEN) {
         const token = String(body.token || '').trim();
@@ -662,7 +774,7 @@ const server = http.createServer(async (req, res) => {
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${MP_ACCESS_TOKEN}`,
-            'X-Idempotency-Key': orderCode,
+            'X-Idempotency-Key': `${orderCode}-${Date.now()}`,
           },
           body: JSON.stringify(mpPayload),
         });
@@ -693,67 +805,33 @@ const server = http.createServer(async (req, res) => {
           });
         }
 
-        db.prepare(
-          `INSERT INTO orders
-            (order_code, user_id, customer_name, customer_phone, customer_email, neighborhood, cep, city, address, payment_method, payment_status, capture_method, mp_payment_id, transaction_nsu, paid_amount, paid_at, subtotal, discount, shipping, total, status, items_json)
-           VALUES (?, ?, ?, ?, ?, ?, ?, 'São Luís — MA', ?, 'mercadopago', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-        ).run(
-          orderCode,
-          auth ? auth.user.id : null,
-          customerName,
-          customerPhone,
-          customerEmail,
-          neighborhood,
-          cep,
-          address,
-          isApproved ? 'paid' : 'pending',
-          cardType,
-          String(mpData.id),
-          String(mpData.id),
-          isApproved ? Math.round(total * 100) : 0,
-          isApproved ? new Date().toISOString() : null,
-          subtotal,
-          discount,
-          shipping,
-          total,
-          isApproved ? 'Pagamento confirmado · Em produção' : 'Em análise pelo emissor',
-          JSON.stringify(items)
-        );
+        if (existingRow?.mp_payment_id && String(existingRow.mp_payment_id) !== String(mpData.id)) {
+          await cancelMpPaymentBestEffort(existingRow.mp_payment_id);
+        }
+        upsertOrder(existingRow, {
+          orderCode, userId: auth.user.id, customerName, customerPhone, customerEmail, neighborhood, cep, address,
+          paymentMethod: 'mercadopago', paymentStatus: isApproved ? 'paid' : 'pending', captureMethod: cardType,
+          mpPaymentId: String(mpData.id), transactionNsu: String(mpData.id),
+          paidAmount: isApproved ? Math.round(total * 100) : 0, paidAt: isApproved ? new Date().toISOString() : null,
+          subtotal, discount, shipping, total,
+          status: isApproved ? 'Pagamento confirmado · Em produção' : 'Pagamento em andamento',
+          itemsJson: JSON.stringify(items),
+        });
 
         return sendJson(res, 201, {
-          ok: true,
-          demo: false,
-          paid: isApproved,
-          orderCode,
-          paymentId: String(mpData.id),
-          status: mpData.status,
+          ok: true, demo: false, paid: isApproved, orderCode, paymentId: String(mpData.id), status: mpData.status,
         });
       }
 
       // Modo Demonstração (enquanto .env está sem MP_ACCESS_TOKEN)
-      db.prepare(
-        `INSERT INTO orders
-          (order_code, user_id, customer_name, customer_phone, customer_email, neighborhood, cep, city, address, payment_method, payment_status, capture_method, mp_payment_id, transaction_nsu, paid_amount, paid_at, subtotal, discount, shipping, total, status, items_json)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 'São Luís — MA', ?, 'mercadopago_demo', 'paid', ?, ?, ?, ?, datetime('now'), ?, ?, ?, ?, 'Pagamento confirmado · Em produção', ?)`
-      ).run(
-        orderCode,
-        auth ? auth.user.id : null,
-        customerName,
-        customerPhone,
-        customerEmail,
-        neighborhood,
-        cep,
-        address,
-        cardType,
-        `DEMO-CARD-${orderCode}`,
-        `DEMO-CARD-${orderCode}`,
-        Math.round(total * 100),
-        subtotal,
-        discount,
-        shipping,
-        total,
-        JSON.stringify(items)
-      );
+      upsertOrder(existingRow, {
+        orderCode, userId: auth.user.id, customerName, customerPhone, customerEmail, neighborhood, cep, address,
+        paymentMethod: 'mercadopago_demo', paymentStatus: 'paid', captureMethod: cardType,
+        mpPaymentId: `DEMO-CARD-${orderCode}`, transactionNsu: `DEMO-CARD-${orderCode}`,
+        paidAmount: Math.round(total * 100), paidAt: new Date().toISOString(),
+        subtotal, discount, shipping, total,
+        status: 'Pagamento confirmado · Em produção', itemsJson: JSON.stringify(items),
+      });
 
       return sendJson(res, 201, {
         ok: true,
@@ -767,10 +845,24 @@ const server = http.createServer(async (req, res) => {
 
     // Checkout Transparente — Boleto Bancário (Mercado Pago ticket / bolbradesco)
     if (method === 'POST' && pathname === '/api/payments/mp/ticket') {
+      await expireStaleOrders();
       const auth = getAuthenticatedUser(req);
+      if (!auth) return sendJson(res, 401, { error: 'Faça login ou crie sua conta NEX3D para finalizar a compra.' });
       const body = await readJsonBody(req);
       const items = Array.isArray(body.items) ? body.items : [];
       if (items.length === 0) return sendJson(res, 400, { error: 'Sua sacola está vazia.' });
+      const resolved = resolveResumableOrder(res, auth, body.resumeOrderCode);
+      if (resolved.failed) return;
+      const { existingRow, orderCode } = resolved;
+      if (existingRow && existingRow.capture_method === 'ticket' && existingRow.pix_qr_code) {
+        const formatted = formatOrderRow(existingRow);
+        return sendJson(res, 200, {
+          ok: true, demo: String(existingRow.mp_payment_id || '').startsWith('DEMO-'),
+          orderCode: formatted.orderCode, paymentId: formatted.mpPaymentId,
+          barcode: formatted.pixQrCode, ticketUrl: formatted.receiptUrl,
+          expiresAt: formatted.expiresAt, total: formatted.total,
+        });
+      }
 
       const subtotal = Number(body.subtotal || 0);
       const discount = Number(body.discount || 0);
@@ -792,7 +884,6 @@ const server = http.createServer(async (req, res) => {
       const cep = String(payerIn.address?.zip_code || body.cep || auth?.user.cep || '').trim();
       const address = String(body.address || auth?.user.address || '').trim();
       const parsedAddr = splitStreetAndNumber(address);
-      const orderCode = `NX-${new Date().getFullYear()}-${crypto.randomInt(100000, 999999)}`;
 
       if (MP_ACCESS_TOKEN) {
         const siteOrigin = resolveSiteOrigin(req);
@@ -827,7 +918,7 @@ const server = http.createServer(async (req, res) => {
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${MP_ACCESS_TOKEN}`,
-            'X-Idempotency-Key': orderCode,
+            'X-Idempotency-Key': `${orderCode}-${Date.now()}`,
           },
           body: JSON.stringify(mpPayload),
         });
@@ -840,52 +931,56 @@ const server = http.createServer(async (req, res) => {
         const barcode = String(mpData.barcode?.content || mpData.transaction_details?.digitable_line || '');
         const ticketUrl = String(mpData.transaction_details?.external_resource_url || '');
         const expiresAt = mpData.date_of_expiration ? String(mpData.date_of_expiration) : null;
-        db.prepare(
-          `INSERT INTO orders
-            (order_code, user_id, customer_name, customer_phone, customer_email, neighborhood, cep, city, address, payment_method, payment_status, capture_method, mp_payment_id, pix_qr_code, receipt_url, subtotal, discount, shipping, total, status, items_json)
-           VALUES (?, ?, ?, ?, ?, ?, ?, 'São Luís — MA', ?, 'mercadopago', 'pending', 'ticket', ?, ?, ?, ?, ?, ?, ?, 'Aguardando pagamento Boleto', ?)`
-        ).run(
-          orderCode, auth ? auth.user.id : null, customerName, customerPhone, customerEmail,
-          neighborhood, cep, address, String(mpData.id), barcode, ticketUrl,
-          subtotal, discount, shipping, total, JSON.stringify(items)
-        );
-        return sendJson(res, 201, { ok: true, demo: false, orderCode, paymentId: String(mpData.id), barcode, ticketUrl, expiresAt, total });
+        if (existingRow?.mp_payment_id) await cancelMpPaymentBestEffort(existingRow.mp_payment_id);
+        const saved = upsertOrder(existingRow, {
+          orderCode, userId: auth.user.id, customerName, customerPhone, customerEmail, neighborhood, cep, address,
+          paymentMethod: 'mercadopago', paymentStatus: 'pending', captureMethod: 'ticket', mpPaymentId: String(mpData.id),
+          pixQrCode: barcode, receiptUrl: ticketUrl, subtotal, discount, shipping, total,
+          status: 'Pagamento em andamento', itemsJson: JSON.stringify(items),
+        });
+        return sendJson(res, 201, { ok: true, demo: false, orderCode, paymentId: String(mpData.id), barcode, ticketUrl, expiresAt: saved.expiresAt || expiresAt, total });
       }
 
       const demoBarcode = `23793.38128 60083.013528 56000.063307 1 0000${String(Math.round(total * 100)).padStart(10, '0')}`;
-      db.prepare(
-        `INSERT INTO orders
-          (order_code, user_id, customer_name, customer_phone, customer_email, neighborhood, cep, city, address, payment_method, payment_status, capture_method, mp_payment_id, pix_qr_code, subtotal, discount, shipping, total, status, items_json)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 'São Luís — MA', ?, 'mercadopago_demo', 'pending', 'ticket', ?, ?, ?, ?, ?, ?, 'Aguardando pagamento Boleto (Demo)', ?)`
-      ).run(
-        orderCode, auth ? auth.user.id : null, customerName, customerPhone, customerEmail,
-        neighborhood, cep, address, `DEMO-TKT-${orderCode}`, demoBarcode,
-        subtotal, discount, shipping, total, JSON.stringify(items)
-      );
-      return sendJson(res, 201, { ok: true, demo: true, orderCode, paymentId: `DEMO-TKT-${orderCode}`, barcode: demoBarcode, ticketUrl: '', expiresAt: new Date(Date.now() + 3 * 86400 * 1000).toISOString(), total });
+      const savedDemo = upsertOrder(existingRow, {
+        orderCode, userId: auth.user.id, customerName, customerPhone, customerEmail, neighborhood, cep, address,
+        paymentMethod: 'mercadopago_demo', paymentStatus: 'pending', captureMethod: 'ticket', mpPaymentId: `DEMO-TKT-${orderCode}`,
+        pixQrCode: demoBarcode, subtotal, discount, shipping, total, status: 'Pagamento em andamento', itemsJson: JSON.stringify(items),
+      });
+      return sendJson(res, 201, { ok: true, demo: true, orderCode, paymentId: `DEMO-TKT-${orderCode}`, barcode: demoBarcode, ticketUrl: '', expiresAt: savedDemo.expiresAt, total });
     }
 
     // Preferência Mercado Pago (Carteira/Saldo, Débito Visa/Master/Elo, Cartões salvos e Linha de Crédito)
     if (method === 'POST' && pathname === '/api/payments/mp/preference') {
+      await expireStaleOrders();
       const auth = getAuthenticatedUser(req);
+      if (!auth) return sendJson(res, 401, { error: 'Faça login ou crie sua conta NEX3D para finalizar a compra.' });
       const body = await readJsonBody(req);
       const items = Array.isArray(body.items) ? body.items : [];
       if (items.length === 0) return sendJson(res, 400, { error: 'Sua sacola está vazia.' });
+      const resolved = resolveResumableOrder(res, auth, body.resumeOrderCode);
+      if (resolved.failed) return;
+      const { existingRow, orderCode } = resolved;
 
       const subtotal = Number(body.subtotal || 0);
       const discount = Number(body.discount || 0);
       const shipping = Number(body.shipping || 0);
       const total = Number(Number(body.total || 0).toFixed(2));
-      const customerName = String(body.customerName || auth?.user.name || 'Cliente NEX3D').trim();
-      const customerPhone = String(body.customerPhone || auth?.user.phone || '').trim();
-      const customerEmail = String(body.customerEmail || auth?.user.email || 'pedido@nex3d.com.br').trim();
-      const neighborhood = String(body.neighborhood || auth?.user.neighborhood || '').trim();
-      const cep = String(body.cep || auth?.user.cep || '').trim();
-      const address = String(body.address || auth?.user.address || '').trim();
-      const orderCode = `NX-${new Date().getFullYear()}-${crypto.randomInt(100000, 999999)}`;
+      const customerName = String(body.customerName || auth.user.name || 'Cliente NEX3D').trim();
+      const customerPhone = String(body.customerPhone || auth.user.phone || '').trim();
+      const customerEmail = String(body.customerEmail || auth.user.email || 'pedido@nex3d.com.br').trim();
+      const neighborhood = String(body.neighborhood || auth.user.neighborhood || '').trim();
+      const cep = String(body.cep || auth.user.cep || '').trim();
+      const address = String(body.address || auth.user.address || '').trim();
 
       if (!MP_ACCESS_TOKEN) {
-        return sendJson(res, 201, { ok: true, demo: true, orderCode, preferenceId: `DEMO-PREF-${orderCode}`, initPoint: '' });
+        const savedDemo = upsertOrder(existingRow, {
+          orderCode, userId: auth.user.id, customerName, customerPhone, customerEmail, neighborhood, cep, address,
+          paymentMethod: 'mercadopago_demo', paymentStatus: 'pending', captureMethod: 'mercadopago',
+          mpPaymentId: `DEMO-PREF-${orderCode}`, subtotal, discount, shipping, total,
+          status: 'Pagamento em andamento', itemsJson: JSON.stringify(items),
+        });
+        return sendJson(res, 201, { ok: true, demo: true, orderCode, preferenceId: `DEMO-PREF-${orderCode}`, initPoint: '', expiresAt: savedDemo.expiresAt, remainingSeconds: savedDemo.remainingSeconds });
       }
 
       const siteOrigin = resolveSiteOrigin(req);
@@ -919,15 +1014,14 @@ const server = http.createServer(async (req, res) => {
         return sendJson(res, 502, { error: mpData.message || 'Não foi possível preparar o pagamento via Mercado Pago.' });
       }
       const initPoint = String(mpData.init_point || '');
-      db.prepare(
-        `INSERT INTO orders
-          (order_code, user_id, customer_name, customer_phone, customer_email, neighborhood, cep, city, address, payment_method, payment_status, capture_method, checkout_url, subtotal, discount, shipping, total, status, items_json)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 'São Luís — MA', ?, 'mercadopago', 'pending', 'mercadopago', ?, ?, ?, ?, ?, 'Aguardando pagamento Mercado Pago', ?)`
-      ).run(
-        orderCode, auth ? auth.user.id : null, customerName, customerPhone, customerEmail,
-        neighborhood, cep, address, initPoint, subtotal, discount, shipping, total, JSON.stringify(items)
-      );
-      return sendJson(res, 201, { ok: true, demo: false, orderCode, preferenceId: String(mpData.id), initPoint });
+      if (existingRow?.mp_payment_id) await cancelMpPaymentBestEffort(existingRow.mp_payment_id);
+      const saved = upsertOrder(existingRow, {
+        orderCode, userId: auth.user.id, customerName, customerPhone, customerEmail, neighborhood, cep, address,
+        paymentMethod: 'mercadopago', paymentStatus: 'pending', captureMethod: 'mercadopago',
+        checkoutUrl: initPoint, subtotal, discount, shipping, total,
+        status: 'Pagamento em andamento', itemsJson: JSON.stringify(items),
+      });
+      return sendJson(res, 201, { ok: true, demo: false, orderCode, preferenceId: String(mpData.id), initPoint, expiresAt: saved.expiresAt, remainingSeconds: saved.remainingSeconds });
     }
 
     // Confirmar pagamento em Modo Demonstração (só funciona quando MP_ACCESS_TOKEN não está configurado)
@@ -935,25 +1029,40 @@ const server = http.createServer(async (req, res) => {
       if (MP_ACCESS_TOKEN) {
         return sendJson(res, 403, { error: 'Modo demonstração desativado em produção.' });
       }
+      await expireStaleOrders();
+      const auth = getAuthenticatedUser(req);
+      if (!auth) return sendJson(res, 401, { error: 'Faça login para confirmar o pedido.' });
       const body = await readJsonBody(req);
       const orderCode = String(body.orderCode || '').trim();
+      const existing = db.prepare('SELECT * FROM orders WHERE order_code = ?').get(orderCode);
+      if (!existing) return sendJson(res, 404, { error: 'Pedido não encontrado.' });
+      if (existing.user_id !== null && existing.user_id !== auth.user.id) return sendJson(res, 403, { error: 'Sem permissão.' });
+      if (existing.payment_status === 'canceled') {
+        return sendJson(res, 410, { error: 'Este pedido foi cancelado após 5 minutos sem pagamento.', canceled: true });
+      }
       const captureMethod = String(body.captureMethod || 'pix').trim();
       const updated = markOrderPaid(orderCode, {
         transactionNsu: `DEMO-${orderCode}`,
         captureMethod,
       });
-      if (!updated) return sendJson(res, 404, { error: 'Pedido não encontrado.' });
       return sendJson(res, 200, { ok: true, paid: true, order: updated });
     }
 
     // Polling de status do Pix / Cartão Mercado Pago (usado pela tela de Pix e /pagamento-concluido)
     if (method === 'GET' && pathname.startsWith('/api/payments/mp/status/')) {
+      await expireStaleOrders();
+      const auth = getAuthenticatedUser(req);
+      if (!auth) return sendJson(res, 401, { error: 'Faça login para consultar este pedido.' });
       const orderCode = decodeURIComponent(pathname.slice('/api/payments/mp/status/'.length)).trim();
       const row = db.prepare('SELECT * FROM orders WHERE order_code = ?').get(orderCode);
       if (!row) return sendJson(res, 404, { error: 'Pedido não encontrado.' });
+      if (row.user_id !== null && row.user_id !== auth.user.id) return sendJson(res, 403, { error: 'Sem permissão.' });
 
       if (row.payment_status === 'paid') {
-        return sendJson(res, 200, { paid: true, order: formatOrderRow(row) });
+        return sendJson(res, 200, { paid: true, canceled: false, order: formatOrderRow(row) });
+      }
+      if (row.payment_status === 'canceled') {
+        return sendJson(res, 200, { paid: false, canceled: true, expiresAt: null, remainingSeconds: 0, order: formatOrderRow(row) });
       }
 
       if (MP_ACCESS_TOKEN && row.mp_payment_id && !String(row.mp_payment_id).startsWith('DEMO-')) {
@@ -975,7 +1084,8 @@ const server = http.createServer(async (req, res) => {
         }
       }
 
-      return sendJson(res, 200, { paid: false, order: formatOrderRow(row) });
+      const formatted = formatOrderRow(row);
+      return sendJson(res, 200, { paid: false, canceled: false, expiresAt: formatted.expiresAt, remainingSeconds: formatted.remainingSeconds, order: formatted });
     }
 
     // Webhook oficial do Mercado Pago (POST /api/webhooks/mercadopago)
@@ -1151,6 +1261,7 @@ const server = http.createServer(async (req, res) => {
 
     // Listar pedidos do usuário logado
     if (method === 'GET' && pathname === '/api/orders') {
+      await expireStaleOrders();
       const auth = getAuthenticatedUser(req);
       if (!auth) return sendJson(res, 401, { error: 'Faça login para ver seus pedidos.' });
 
@@ -1161,17 +1272,23 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { orders: rows.map(formatOrderRow) });
     }
 
-    // Consultar pedido por código (usado pela página /pagamento-concluido)
+    // Consultar pedido por código (usado pela página /pagamento e /pagamento-concluido)
     if (method === 'GET' && pathname.startsWith('/api/orders/')) {
+      await expireStaleOrders();
+      const auth = getAuthenticatedUser(req);
+      if (!auth) return sendJson(res, 401, { error: 'Faça login para visualizar este pedido.' });
       const orderCode = decodeURIComponent(pathname.slice('/api/orders/'.length)).trim();
       const row = db.prepare('SELECT * FROM orders WHERE order_code = ?').get(orderCode);
       if (!row) return sendJson(res, 404, { error: 'Pedido não encontrado.' });
+      if (row.user_id !== null && row.user_id !== auth.user.id) return sendJson(res, 403, { error: 'Sem permissão.' });
       return sendJson(res, 200, { order: formatOrderRow(row) });
     }
 
     // Criar link de pagamento oficial InfinitePay direto (1 clique, sem formulário intermediário)
     if (method === 'POST' && pathname === '/api/checkout/infinitepay') {
+      await expireStaleOrders();
       const auth = getAuthenticatedUser(req);
+      if (!auth) return sendJson(res, 401, { error: 'Faça login ou crie sua conta NEX3D para finalizar a compra.' });
       const body = await readJsonBody(req);
 
       const customerName = String(body.customerName || auth?.user.name || 'Cliente NEX3D').trim();
@@ -1276,7 +1393,7 @@ const server = http.createServer(async (req, res) => {
       db.prepare(
         `INSERT INTO orders
           (order_code, user_id, customer_name, customer_phone, customer_email, neighborhood, cep, city, address, payment_method, payment_status, checkout_url, subtotal, discount, shipping, total, status, items_json)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'infinitepay', 'pending', ?, ?, ?, ?, ?, 'Aguardando pagamento', ?)`
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'infinitepay', 'pending', ?, ?, ?, ?, ?, 'Pagamento em andamento', ?)`
       ).run(
         orderCode,
         auth ? auth.user.id : null,
@@ -1387,6 +1504,7 @@ const server = http.createServer(async (req, res) => {
 
     // Verificação automática chamada pela página /pagamento-concluido
     if (method === 'POST' && pathname === '/api/payments/verify') {
+      await expireStaleOrders();
       const body = await readJsonBody(req);
       const orderNsu = String(body.order_nsu || body.orderCode || '').trim();
       const paymentIdParam = String(body.payment_id || '').trim();
@@ -1406,11 +1524,13 @@ const server = http.createServer(async (req, res) => {
 
       // Se o webhook já confirmou o pagamento automaticamente no banco, devolve confirmado na hora!
       if (existingRow.payment_status === 'paid') {
-        // Aproveita para guardar receipt_url se veio na redirect_url e ainda não estava salvo
         const order = receiptUrl && !existingRow.receipt_url
           ? markOrderPaid(orderNsu, { receiptUrl, captureMethod, transactionNsu, invoiceSlug: slug })
           : formatOrderRow(existingRow);
-        return sendJson(res, 200, { paid: true, source: 'webhook', order });
+        return sendJson(res, 200, { paid: true, canceled: false, source: 'webhook', order });
+      }
+      if (existingRow.payment_status === 'canceled') {
+        return sendJson(res, 200, { paid: false, canceled: true, source: 'canceled', order: formatOrderRow(existingRow) });
       }
 
       // Se for um pedido Mercado Pago pendente, consulta diretamente a API do Mercado Pago!
@@ -1490,6 +1610,7 @@ const server = http.createServer(async (req, res) => {
     // Registrar novo pedido no banco de dados
     if (method === 'POST' && pathname === '/api/orders') {
       const auth = getAuthenticatedUser(req);
+      if (!auth) return sendJson(res, 401, { error: 'Faça login ou crie sua conta NEX3D para finalizar a compra.' });
       const body = await readJsonBody(req);
 
       const customerName = String(body.customerName || '').trim();
@@ -1615,6 +1736,10 @@ function phoneOrEmpty(val) {
 }
 
 server.listen(PORT, '0.0.0.0', () => {
+  expireStaleOrders().catch(() => {});
+  setInterval(() => {
+    expireStaleOrders().catch(() => {});
+  }, 60_000).unref();
   console.log(`[NEX3D API] SQLite DB ativo em ${DB_PATH}`);
   console.log(
     `[NEX3D API] Mercado Pago Checkout Transparente: ${

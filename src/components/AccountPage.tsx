@@ -1,20 +1,39 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  ArrowRight,
+  Ban,
   Calendar,
   CheckCircle2,
+  ChevronRight,
+  Clock,
+  ExternalLink,
   Eye,
   EyeOff,
   Loader2,
+  Lock,
   LogOut,
   MapPin,
+  MessageCircle,
   Package,
+  RotateCcw,
   User,
   UserPlus,
+  X,
 } from 'lucide-react';
+import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
 import { hapticTap, spawnGlassRipple } from '../hooks/useAndroidUX';
 import { api, type OrderRecord, type UserProfile } from '../services/api';
-import { formatBRL, formatCep } from '../utils/format';
+import type { CartItem } from '../types';
+import {
+  buildWhatsAppUrl,
+  formatBRL,
+  formatCep,
+  formatCountdown,
+  formatOrderDate,
+  formatPaymentMethodLabel,
+  getOrderExpiresAtMs,
+} from '../utils/format';
 
 export type AccountRoute = '/criar-conta' | '/entrar' | '/minha-conta';
 
@@ -49,9 +68,12 @@ const SAO_LUIS_BAIRROS = [
 interface AccountPageProps {
   route: AccountRoute;
   user: UserProfile | null;
+  postAuthCheckout?: boolean;
   onNavigate: (path: '/' | AccountRoute) => void;
   onAuthSuccess: (user: UserProfile, serverWishlist: string[]) => void;
   onProfileUpdate: (user: UserProfile) => void;
+  onResumeOrder: (orderCode: string) => void;
+  onReorderItems: (items: CartItem[]) => void;
   onLogout: () => void;
   onNotify: (msg: string) => void;
 }
@@ -59,9 +81,12 @@ interface AccountPageProps {
 export function AccountPage({
   route,
   user,
+  postAuthCheckout = false,
   onNavigate,
   onAuthSuccess,
   onProfileUpdate,
+  onResumeOrder,
+  onReorderItems,
   onLogout,
   onNotify,
 }: AccountPageProps) {
@@ -82,6 +107,10 @@ export function AccountPage({
   const [accountTab, setAccountTab] = useState<'orders' | 'profile'>('orders');
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
+  const [selectedOrderCode, setSelectedOrderCode] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const expireSyncRef = useRef<Set<string>>(new Set());
+  const detailPresence = useAnimatedPresence(Boolean(selectedOrderCode), 280);
 
   const [profName, setProfName] = useState('');
   const [profAge, setProfAge] = useState('');
@@ -96,6 +125,19 @@ export function AccountPage({
     setErrorMsg(null);
   }, [route]);
 
+  const loadOrders = useCallback((silent = false) => {
+    if (!silent) setLoadingOrders(true);
+    api
+      .getOrders()
+      .then((res) => setOrders(res.orders))
+      .catch(() => {
+        if (!silent) setOrders([]);
+      })
+      .finally(() => {
+        if (!silent) setLoadingOrders(false);
+      });
+  }, []);
+
   useEffect(() => {
     if (!user) return;
     setProfName(user.name);
@@ -104,14 +146,30 @@ export function AccountPage({
     setProfNeighborhood(user.neighborhood);
     setProfCep(user.cep);
     setProfAddress(user.address);
+    loadOrders(false);
+  }, [user, route, loadOrders]);
 
-    setLoadingOrders(true);
-    api
-      .getOrders()
-      .then((res) => setOrders(res.orders))
-      .catch(() => setOrders([]))
-      .finally(() => setLoadingOrders(false));
-  }, [user]);
+  // Cronômetro ao vivo (1s) para pedidos em "Pagamento em andamento" (5 min)
+  const hasPendingOrders = orders.some((o) => o.paymentStatus === 'pending');
+  useEffect(() => {
+    if (!hasPendingOrders) return;
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [hasPendingOrders]);
+
+  // Quando algum pedido pendente zera no relógio, ressincroniza com o servidor para marcar Cancelado
+  useEffect(() => {
+    const expiredCodes = orders
+      .filter((o) => {
+        if (o.paymentStatus !== 'pending') return false;
+        const expMs = getOrderExpiresAtMs(o);
+        return expMs > 0 && expMs <= nowMs && !expireSyncRef.current.has(o.orderCode);
+      })
+      .map((o) => o.orderCode);
+    if (expiredCodes.length === 0) return;
+    expiredCodes.forEach((c) => expireSyncRef.current.add(c));
+    loadOrders(true);
+  }, [orders, nowMs, loadOrders]);
 
   async function handleRegister(e: React.FormEvent) {
     e.preventDefault();
@@ -134,10 +192,13 @@ export function AccountPage({
         password,
       });
       hapticTap([12, 24, 16]);
-      onAuthSuccess(res.user, res.wishlist);
-      onNotify(`Conta criada! Bem-vindo(a), ${res.user.name.split(' ')[0]}!`);
       setPassword('');
-      onNavigate('/minha-conta');
+      onNotify(
+        postAuthCheckout
+          ? `Conta criada, ${res.user.name.split(' ')[0]}! Indo para o pagamento...`
+          : `Conta criada! Bem-vindo(a), ${res.user.name.split(' ')[0]}!`
+      );
+      onAuthSuccess(res.user, res.wishlist);
     } catch (err) {
       hapticTap([20, 40, 20]);
       setErrorMsg(err instanceof Error ? err.message : 'Não foi possível criar sua conta.');
@@ -153,10 +214,13 @@ export function AccountPage({
     try {
       const res = await api.login({ email, password });
       hapticTap([12, 24, 16]);
-      onAuthSuccess(res.user, res.wishlist);
-      onNotify(`Olá de volta, ${res.user.name.split(' ')[0]}!`);
       setPassword('');
-      onNavigate('/minha-conta');
+      onNotify(
+        postAuthCheckout
+          ? `Olá, ${res.user.name.split(' ')[0]}! Indo para o pagamento...`
+          : `Olá de volta, ${res.user.name.split(' ')[0]}!`
+      );
+      onAuthSuccess(res.user, res.wishlist);
     } catch (err) {
       hapticTap([20, 40, 20]);
       setErrorMsg(err instanceof Error ? err.message : 'E-mail ou senha incorretos.');
@@ -263,6 +327,16 @@ export function AccountPage({
                 acompanhar cada peça impressa em 3D.
               </p>
             </div>
+
+            {postAuthCheckout && (
+              <div className="checkout-lock-banner checkout-lock-banner--accent anim-fade-soft">
+                <Lock size={15} color="#00AEFF" style={{ flexShrink: 0 }} />
+                <span>
+                  <strong>Quase lá!</strong> Crie sua conta abaixo (ou entre se já tiver) para ir
+                  direto ao pagamento da sua sacola.
+                </span>
+              </div>
+            )}
 
             {errorMsg && (
               <div className="auth-alert anim-fade-soft" role="alert">
@@ -509,6 +583,16 @@ export function AccountPage({
               </p>
             </div>
 
+            {postAuthCheckout && (
+              <div className="checkout-lock-banner checkout-lock-banner--accent anim-fade-soft">
+                <Lock size={15} color="#00AEFF" style={{ flexShrink: 0 }} />
+                <span>
+                  <strong>Quase lá!</strong> Entre na sua conta abaixo (ou crie uma) para ir direto
+                  ao pagamento da sua sacola.
+                </span>
+              </div>
+            )}
+
             {errorMsg && (
               <div className="auth-alert anim-fade-soft" role="alert">
                 {errorMsg}
@@ -691,68 +775,148 @@ export function AccountPage({
                 </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  {orders.map((ord) => (
-                    <div
-                      key={ord.id}
-                      className="liquid-glass-tile anim-fade-soft"
-                      style={{ padding: 14, borderRadius: 'var(--radius-md)' }}
-                    >
-                      <div
-                        style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                          gap: 8,
-                        }}
-                      >
-                        <strong style={{ fontFamily: 'var(--font-mono)', fontSize: '0.82rem' }}>
-                          #{ord.orderCode}
-                        </strong>
-                        <span
-                          className={ord.paymentStatus === 'paid' ? 'status-pill-paid' : ''}
-                          style={
-                            ord.paymentStatus === 'paid'
-                              ? undefined
-                              : {
-                                  fontSize: '0.7rem',
-                                  fontWeight: 700,
-                                  padding: '3px 9px',
-                                  borderRadius: 99,
-                                  background: 'var(--nex-cyan-soft)',
-                                  color: 'var(--nex-cyan)',
-                                }
-                          }
+                  {orders.map((ord) => {
+                    const expMs = ord.paymentStatus === 'pending' ? getOrderExpiresAtMs(ord) : 0;
+                    const remainingSec =
+                      ord.paymentStatus === 'pending' && expMs > 0
+                        ? Math.max(0, Math.ceil((expMs - nowMs) / 1000))
+                        : 0;
+                    const isCanceled =
+                      ord.paymentStatus === 'canceled' ||
+                      (ord.paymentStatus === 'pending' && expMs > 0 && remainingSec <= 0);
+                    const isPending = ord.paymentStatus === 'pending' && !isCanceled;
+                    const isPaid = ord.paymentStatus === 'paid';
+                    const totalQty = ord.items.reduce((acc, it) => acc + (it.quantity || 1), 0);
+
+                    if (isCanceled) {
+                      return (
+                        <div
+                          key={ord.id}
+                          className="order-card order-card--canceled liquid-glass-tile anim-fade-soft"
+                          aria-disabled="true"
                         >
-                          {ord.status}
-                        </span>
-                      </div>
-                      <div style={{ fontSize: '0.82rem', color: 'var(--ink-secondary)', marginTop: 8 }}>
-                        {ord.items.map((it, idx) => (
-                          <div key={idx}>
-                            • {it.quantity}x {it.name} ({it.colorName})
+                          <div className="order-card__top">
+                            <div>
+                              <strong style={{ fontFamily: 'var(--font-mono)', fontSize: '0.82rem', color: 'var(--ink-muted)' }}>
+                                #{ord.orderCode}
+                              </strong>
+                              {ord.createdAt && (
+                                <span className="order-card__date">
+                                  {' · '}
+                                  {formatOrderDate(ord.createdAt)}
+                                </span>
+                              )}
+                            </div>
+                            <span className="status-pill-canceled">
+                              <Ban size={11} />
+                              Cancelado
+                            </span>
                           </div>
-                        ))}
-                      </div>
-                      <div
-                        style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                          marginTop: 10,
-                          paddingTop: 8,
-                          borderTop: '1px solid var(--border-subtle)',
-                          fontSize: '0.82rem',
+
+                          <div className="order-card__canceled-note">
+                            <Lock size={13} style={{ flexShrink: 0 }} />
+                            <span>
+                              {totalQty} {totalQty === 1 ? 'item' : 'itens'} · Cancelado
+                              automaticamente após 5 min sem pagamento. Não é possível reabrir este
+                              pedido.
+                            </span>
+                          </div>
+
+                          <div className="order-card__bottom">
+                            <strong style={{ fontFamily: 'var(--font-display)', color: 'var(--ink-muted)', textDecoration: 'line-through' }}>
+                              {formatBRL(ord.total)}
+                            </strong>
+                            {ord.items.length > 0 && (
+                              <button
+                                type="button"
+                                className="btn btn--primary btn--sm ripple-host"
+                                onClick={(e) => {
+                                  spawnGlassRipple(e);
+                                  hapticTap(10);
+                                  onReorderItems(ord.items);
+                                }}
+                              >
+                                <RotateCcw size={14} />
+                                Pedir novamente
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <button
+                        key={ord.id}
+                        type="button"
+                        className={`order-card order-card--interactive liquid-glass-tile anim-fade-soft ${
+                          isPending ? 'order-card--pending' : ''
+                        }`}
+                        onClick={() => {
+                          hapticTap(8);
+                          setSelectedOrderCode(ord.orderCode);
                         }}
                       >
-                        <span style={{ color: 'var(--ink-muted)' }}>
-                          {ord.paymentMethod.toUpperCase()}
-                        </span>
-                        <strong style={{ fontFamily: 'var(--font-display)', color: 'var(--success)' }}>
-                          {formatBRL(ord.total)}
-                        </strong>
-                      </div>
-                    </div>
-                  ))}
+                        <div className="order-card__top">
+                          <div>
+                            <strong style={{ fontFamily: 'var(--font-mono)', fontSize: '0.82rem' }}>
+                              #{ord.orderCode}
+                            </strong>
+                            {ord.createdAt && (
+                              <span className="order-card__date">
+                                {' · '}
+                                {formatOrderDate(ord.createdAt)}
+                              </span>
+                            )}
+                          </div>
+                          <span className={isPaid ? 'status-pill-paid' : 'status-pill-pending'}>
+                            {isPending && <Clock size={11} />}
+                            {isPaid ? ord.status : 'Pagamento em andamento'}
+                          </span>
+                        </div>
+
+                        <div className="order-card__items-preview">
+                          {ord.items.slice(0, 3).map((it, idx) => (
+                            <div key={idx}>
+                              • {it.quantity}x {it.name} ({it.colorName})
+                            </div>
+                          ))}
+                          {ord.items.length > 3 && (
+                            <div style={{ color: 'var(--nex-cyan)', fontSize: '0.76rem' }}>
+                              + {ord.items.length - 3} outro(s) item(ns)
+                            </div>
+                          )}
+                        </div>
+
+                        {isPending && (
+                          <div className="order-countdown-pill">
+                            <Clock size={12} />
+                            <span>
+                              Expira em <strong>{formatCountdown(remainingSec)}</strong> · Toque
+                              para continuar o pagamento
+                            </span>
+                          </div>
+                        )}
+
+                        <div className="order-card__bottom">
+                          <span style={{ color: 'var(--ink-muted)', fontSize: '0.78rem' }}>
+                            {formatPaymentMethodLabel(ord.paymentMethod)}
+                          </span>
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                            <strong
+                              style={{
+                                fontFamily: 'var(--font-display)',
+                                color: isPaid ? 'var(--success)' : '#FFFFFF',
+                              }}
+                            >
+                              {formatBRL(ord.total)}
+                            </strong>
+                            <ChevronRight size={16} color="#00AEFF" />
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               )
             ) : (
@@ -871,6 +1035,214 @@ export function AccountPage({
           </div>
         )}
       </main>
+
+      {/* Modal de detalhes do pedido (somente para pedidos pagos ou em andamento) */}
+      {detailPresence.rendered && (() => {
+        const ord = orders.find((o) => o.orderCode === selectedOrderCode);
+        if (!ord) return null;
+        const expMs = ord.paymentStatus === 'pending' ? getOrderExpiresAtMs(ord) : 0;
+        const remainingSec =
+          ord.paymentStatus === 'pending' && expMs > 0
+            ? Math.max(0, Math.ceil((expMs - nowMs) / 1000))
+            : 0;
+        const isCanceled =
+          ord.paymentStatus === 'canceled' ||
+          (ord.paymentStatus === 'pending' && expMs > 0 && remainingSec <= 0);
+        const isPending = ord.paymentStatus === 'pending' && !isCanceled;
+        const isPaid = ord.paymentStatus === 'paid';
+
+        return (
+          <div
+            className="modal-backdrop"
+            data-state={detailPresence.phase}
+            onClick={() => setSelectedOrderCode(null)}
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Detalhes do pedido ${ord.orderCode}`}
+          >
+            <div
+              className="modal-panel liquid-glass-sheet"
+              data-state={detailPresence.phase}
+              style={{ maxWidth: 560, padding: '22px 20px', maxHeight: '88vh', overflowY: 'auto' }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, marginBottom: 14 }}>
+                <div>
+                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.78rem', color: 'var(--nex-cyan)' }}>
+                    PEDIDO #{ord.orderCode}
+                  </span>
+                  <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '1.22rem', fontWeight: 800, marginTop: 2 }}>
+                    Detalhes da compra
+                  </h2>
+                  {ord.createdAt && (
+                    <div style={{ fontSize: '0.76rem', color: 'var(--ink-muted)', marginTop: 2 }}>
+                      Realizado em {formatOrderDate(ord.createdAt)}
+                    </div>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  className="wish-btn"
+                  aria-label="Fechar detalhes"
+                  onClick={() => setSelectedOrderCode(null)}
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
+                <span className={isPaid ? 'status-pill-paid' : isCanceled ? 'status-pill-canceled' : 'status-pill-pending'}>
+                  {isPending && <Clock size={11} />}
+                  {isCanceled && <Ban size={11} />}
+                  {isPaid ? ord.status : isCanceled ? 'Cancelado' : 'Pagamento em andamento'}
+                </span>
+                <span className="hud-chip liquid-glass-pill">
+                  {formatPaymentMethodLabel(ord.paymentMethod)}
+                </span>
+              </div>
+
+              {isPending && (
+                <div className="checkout-timer-bar" style={{ marginBottom: 14 }}>
+                  <Clock size={16} />
+                  <span>
+                    Você tem <strong>{formatCountdown(remainingSec)}</strong> para concluir o
+                    pagamento antes do cancelamento automático.
+                  </span>
+                </div>
+              )}
+
+              {isCanceled && (
+                <div className="checkout-timer-bar checkout-timer-bar--expired" style={{ marginBottom: 14 }}>
+                  <Ban size={16} />
+                  <span>
+                    Este pedido passou de 5 minutos sem pagamento e foi cancelado automaticamente.
+                  </span>
+                </div>
+              )}
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 16 }}>
+                {ord.items.map((item, idx) => (
+                  <div key={idx} className="order-detail-item liquid-glass-tile">
+                    {item.image && (
+                      <img
+                        src={item.image}
+                        alt={item.name}
+                        className="order-detail-item__img"
+                      />
+                    )}
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontSize: '0.88rem', fontWeight: 700, lineHeight: 1.25 }}>
+                        {item.quantity}x {item.name}
+                      </div>
+                      <div style={{ fontSize: '0.74rem', color: 'var(--ink-muted)', marginTop: 2 }}>
+                        {[item.colorName, item.sizeLabel, item.finishLabel].filter(Boolean).join(' · ')}
+                      </div>
+                    </div>
+                    <strong style={{ fontSize: '0.86rem', whiteSpace: 'nowrap' }}>
+                      {formatBRL((item.unitPrice || 0) * (item.quantity || 1))}
+                    </strong>
+                  </div>
+                ))}
+              </div>
+
+              {(ord.address || ord.neighborhood) && (
+                <div className="account-slz-note" style={{ marginBottom: 14, display: 'flex', gap: 8, alignItems: 'flex-start' }}>
+                  <MapPin size={15} color="#00AEFF" style={{ flexShrink: 0, marginTop: 2 }} />
+                  <span>
+                    Entrega em <strong>São Luís — MA</strong>:{' '}
+                    {[ord.address, ord.neighborhood, ord.cep].filter(Boolean).join(' · ')}
+                  </span>
+                </div>
+              )}
+
+              <div className="liquid-glass-tile" style={{ padding: 14, borderRadius: 14, display: 'flex', flexDirection: 'column', gap: 6, fontSize: '0.84rem', marginBottom: 16 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--ink-secondary)' }}>
+                  <span>Subtotal</span>
+                  <span>{formatBRL(ord.subtotal)}</span>
+                </div>
+                {ord.discount > 0 && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--success)' }}>
+                    <span>Descontos</span>
+                    <span>−{formatBRL(ord.discount)}</span>
+                  </div>
+                )}
+                {ord.shipping > 0 && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--ink-secondary)' }}>
+                    <span>Entrega local</span>
+                    <span>{formatBRL(ord.shipping)}</span>
+                  </div>
+                )}
+                <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: 8, marginTop: 4, borderTop: '1px solid var(--border-subtle)', fontSize: '1rem' }}>
+                  <strong>Total</strong>
+                  <strong style={{ fontFamily: 'var(--font-display)', color: isPaid ? 'var(--success)' : '#FFFFFF' }}>
+                    {formatBRL(ord.total)}
+                  </strong>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {isPending && (
+                  <button
+                    type="button"
+                    className="btn btn--primary btn--full ripple-host"
+                    style={{ minHeight: 50 }}
+                    onClick={(e) => {
+                      spawnGlassRipple(e);
+                      hapticTap(10);
+                      setSelectedOrderCode(null);
+                      onResumeOrder(ord.orderCode);
+                    }}
+                  >
+                    Voltar ao pagamento
+                    <ArrowRight size={17} />
+                  </button>
+                )}
+
+                {isPaid && (
+                  <>
+                    <a
+                      href={buildWhatsAppUrl(
+                        `Olá NEX3D! Quero acompanhar o meu pedido pago *#${ord.orderCode}* (${formatBRL(ord.total)}).`
+                      )}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn btn--whatsapp btn--full"
+                    >
+                      <MessageCircle size={17} />
+                      Acompanhar no WhatsApp
+                    </a>
+                    {ord.receiptUrl && (
+                      <a
+                        href={ord.receiptUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn btn--outline btn--full btn--sm"
+                      >
+                        <ExternalLink size={15} />
+                        Ver comprovante
+                      </a>
+                    )}
+                  </>
+                )}
+
+                {isCanceled && ord.items.length > 0 && (
+                  <button
+                    type="button"
+                    className="btn btn--primary btn--full"
+                    onClick={() => {
+                      setSelectedOrderCode(null);
+                      onReorderItems(ord.items);
+                    }}
+                  >
+                    <RotateCcw size={16} />
+                    Pedir novamente
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

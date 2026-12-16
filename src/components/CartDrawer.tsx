@@ -2,15 +2,18 @@ import { useEffect, useState } from 'react';
 import {
   ArrowRight,
   Loader2,
+  Lock,
   MessageCircle,
   ShoppingBag,
   Tag,
   Trash2,
   Truck,
+  UserPlus,
   X,
 } from 'lucide-react';
 import { STORE_CONFIG } from '../data/storeConfig';
 import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
+import type { UserProfile } from '../services/api';
 import type { CartItem, ShippingOption } from '../types';
 import {
   buildWhatsAppUrl,
@@ -23,11 +26,23 @@ import {
 
 interface CartDrawerProps {
   open: boolean;
+  user: UserProfile | null;
   items: CartItem[];
   checkingOut?: boolean;
   onClose: () => void;
   onUpdateQty: (cartKey: string, delta: number) => void;
   onRemoveItem: (cartKey: string) => void;
+  onRequireAuth: (
+    target: '/criar-conta' | '/entrar',
+    summary: {
+      subtotal: number;
+      couponCode: string | null;
+      couponDiscount: number;
+      shipping: ShippingOption | null;
+      cep: string;
+      total: number;
+    }
+  ) => void;
   onProceedCheckout: (summary: {
     subtotal: number;
     couponCode: string | null;
@@ -41,11 +56,13 @@ interface CartDrawerProps {
 
 export function CartDrawer({
   open,
+  user,
   items,
   checkingOut = false,
   onClose,
   onUpdateQty,
   onRemoveItem,
+  onRequireAuth,
   onProceedCheckout,
   onNotify,
 }: CartDrawerProps) {
@@ -516,43 +533,88 @@ export function CartDrawer({
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <button
-                type="button"
-                disabled={checkingOut}
-                className="btn btn--primary btn--full"
-                onClick={() =>
-                  onProceedCheckout({
-                    subtotal,
-                    couponCode: appliedCoupon,
-                    couponDiscount,
-                    shipping: activeShipping,
-                    cep,
-                    total,
-                  })
-                }
-              >
-                {checkingOut ? (
-                  <>
-                    <Loader2 size={17} className="spin" />
-                    Indo para o pagamento...
-                  </>
-                ) : (
-                  <>
-                    Pagar agora
-                    <ArrowRight size={17} />
-                  </>
-                )}
-              </button>
+              {user ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={checkingOut}
+                    className="btn btn--primary btn--full"
+                    onClick={() =>
+                      onProceedCheckout({
+                        subtotal,
+                        couponCode: appliedCoupon,
+                        couponDiscount,
+                        shipping: activeShipping,
+                        cep,
+                        total,
+                      })
+                    }
+                  >
+                    {checkingOut ? (
+                      <>
+                        <Loader2 size={17} className="spin" />
+                        Indo para o pagamento...
+                      </>
+                    ) : (
+                      <>
+                        Pagar agora
+                        <ArrowRight size={17} />
+                      </>
+                    )}
+                  </button>
 
-              <a
-                href={buildWhatsAppUrl(whatsappSummary)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn btn--outline btn--full btn--sm"
-              >
-                <MessageCircle size={15} color="#22C55E" />
-                Fechar direto no WhatsApp
-              </a>
+                  <a
+                    href={buildWhatsAppUrl(whatsappSummary)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn btn--outline btn--full btn--sm"
+                  >
+                    <MessageCircle size={15} color="#22C55E" />
+                    Fechar direto no WhatsApp
+                  </a>
+                </>
+              ) : (
+                <>
+                  <div className="checkout-lock-banner">
+                    <Lock size={14} color="#00AEFF" style={{ flexShrink: 0 }} />
+                    <span>É obrigatório criar uma conta ou entrar para concluir a compra.</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn--primary btn--full"
+                    onClick={() =>
+                      onRequireAuth('/criar-conta', {
+                        subtotal,
+                        couponCode: appliedCoupon,
+                        couponDiscount,
+                        shipping: activeShipping,
+                        cep,
+                        total,
+                      })
+                    }
+                  >
+                    <UserPlus size={17} />
+                    Criar conta para comprar
+                    <ArrowRight size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn--outline btn--full btn--sm"
+                    onClick={() =>
+                      onRequireAuth('/entrar', {
+                        subtotal,
+                        couponCode: appliedCoupon,
+                        couponDiscount,
+                        shipping: activeShipping,
+                        cep,
+                        total,
+                      })
+                    }
+                  >
+                    Já tenho conta · Entrar
+                  </button>
+                </>
+              )}
             </div>
           </div>
         )}

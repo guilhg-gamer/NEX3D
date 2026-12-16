@@ -31,6 +31,11 @@ export interface OrderRecord {
   receiptUrl?: string;
   paidAmount?: number;
   paidAt?: string | null;
+  pixQrCode?: string;
+  pixQrBase64?: string;
+  mpPaymentId?: string;
+  expiresAt?: string | null;
+  remainingSeconds?: number;
   subtotal: number;
   discount: number;
   shipping: number;
@@ -121,6 +126,7 @@ export const api = {
     }>('/api/payments/config');
   },
   createMpPixPayment(payload: {
+    resumeOrderCode?: string;
     cep?: string;
     subtotal: number;
     discount: number;
@@ -137,12 +143,15 @@ export const api = {
       qrCodeBase64: string;
       ticketUrl: string;
       total: number;
+      expiresAt?: string | null;
+      remainingSeconds?: number;
     }>('/api/payments/mp/pix', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
   },
   createMpCardPayment(payload: {
+    resumeOrderCode?: string;
     cardType: 'credit' | 'debit' | 'prepaid';
     token?: string;
     payment_method_id?: string;
@@ -169,6 +178,7 @@ export const api = {
     });
   },
   createMpTicketPayment(payload: {
+    resumeOrderCode?: string;
     payment_method_id?: string;
     payer?: {
       email?: string;
@@ -206,6 +216,7 @@ export const api = {
     });
   },
   createMpPreference(payload: {
+    resumeOrderCode?: string;
     cep?: string;
     subtotal: number;
     discount: number;
@@ -219,15 +230,21 @@ export const api = {
       orderCode: string;
       preferenceId: string;
       initPoint: string;
+      expiresAt?: string | null;
+      remainingSeconds?: number;
     }>('/api/payments/mp/preference', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
   },
   checkMpPaymentStatus(orderCode: string) {
-    return apiRequest<{ paid: boolean; order: OrderRecord }>(
-      `/api/payments/mp/status/${encodeURIComponent(orderCode)}`
-    );
+    return apiRequest<{
+      paid: boolean;
+      canceled?: boolean;
+      expiresAt?: string | null;
+      remainingSeconds?: number;
+      order: OrderRecord;
+    }>(`/api/payments/mp/status/${encodeURIComponent(orderCode)}`);
   },
   confirmDemoPixPayment(orderCode: string, captureMethod = 'pix') {
     return apiRequest<{ ok: boolean; paid: boolean; order: OrderRecord }>(
@@ -272,7 +289,8 @@ export const api = {
   }) {
     return apiRequest<{
       paid: boolean;
-      source: 'webhook' | 'payment_check' | 'pending';
+      canceled?: boolean;
+      source: 'webhook' | 'payment_check' | 'pending' | 'canceled';
       order: OrderRecord;
     }>('/api/payments/verify', {
       method: 'POST',

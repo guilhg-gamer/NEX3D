@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { hapticTap, spawnGlassRipple } from '../hooks/useAndroidUX';
 import { api, type OrderRecord, type UserProfile } from '../services/api';
-import { buildWhatsAppUrl, formatBRL } from '../utils/format';
+import { buildWhatsAppUrl, formatBRL, formatPaymentMethodLabel } from '../utils/format';
 import type { AccountRoute } from './AccountPage';
 
 interface PaymentSuccessPageProps {
@@ -21,24 +21,12 @@ interface PaymentSuccessPageProps {
   onPaymentConfirmed: () => void;
 }
 
-function formatPaymentMethodLabel(raw: string) {
-  const key = raw.toLowerCase();
-  if (key === 'pix' || key === 'bank_transfer') return 'Pix';
-  if (key === 'credit_card') return 'Cartão de Crédito';
-  if (key === 'debit_card') return 'Cartão de Débito';
-  if (key === 'prepaid_card') return 'Cartão Pré-pago';
-  if (key === 'ticket' || key === 'bolbradesco') return 'Boleto Bancário';
-  if (key === 'account_money') return 'Saldo Mercado Pago';
-  if (key.includes('mercadopago')) return 'Mercado Pago';
-  return raw.toUpperCase();
-}
-
 export function PaymentSuccessPage({
   user,
   onNavigate,
   onPaymentConfirmed,
 }: PaymentSuccessPageProps) {
-  const [status, setStatus] = useState<'checking' | 'paid' | 'pending' | 'error'>('checking');
+  const [status, setStatus] = useState<'checking' | 'paid' | 'pending' | 'canceled' | 'error'>('checking');
   const [order, setOrder] = useState<OrderRecord | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [checkingManual, setCheckingManual] = useState(false);
@@ -78,7 +66,11 @@ export function PaymentSuccessPage({
 
         setOrder(res.order);
 
-        if (res.paid) {
+        if (res.canceled || res.order?.paymentStatus === 'canceled') {
+          setStatus('canceled');
+          sessionStorage.removeItem('nex3d_pending_order');
+          return true;
+        } else if (res.paid) {
           setStatus('paid');
           if (!confirmedOnceRef.current) {
             confirmedOnceRef.current = true;
@@ -390,6 +382,38 @@ export function PaymentSuccessPage({
                   <MessageCircle size={18} />
                   Falar com a NEX3D no WhatsApp
                 </a>
+              </div>
+            </div>
+          )}
+
+          {status === 'canceled' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16, alignItems: 'center', padding: '16px 0' }}>
+              <div className="payment-seal payment-seal--canceled">
+                <Clock size={34} />
+              </div>
+              <h1 className="account-card__title">Pedido cancelado</h1>
+              <p className="account-card__subtitle" style={{ maxWidth: '44ch' }}>
+                {order
+                  ? `O pedido #${order.orderCode} passou de 5 minutos sem confirmação de pagamento e foi cancelado automaticamente. Para comprar, faça um novo pedido na loja.`
+                  : 'O prazo de 5 minutos para pagamento expirou e este pedido foi cancelado automaticamente.'}
+              </p>
+              <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <button
+                  type="button"
+                  className="btn btn--primary btn--full"
+                  onClick={() => onNavigate('/')}
+                >
+                  Fazer novo pedido
+                </button>
+                {user && (
+                  <button
+                    type="button"
+                    className="btn btn--outline btn--full"
+                    onClick={() => onNavigate('/minha-conta')}
+                  >
+                    Ver em Meus Pedidos
+                  </button>
+                )}
               </div>
             </div>
           )}

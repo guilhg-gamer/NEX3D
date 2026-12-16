@@ -4,6 +4,9 @@ import './styles/tokens.css';
 import './styles/global.css';
 import './styles/components.css';
 import { App } from './App';
+import { installZoomLock } from './hooks/useAndroidUX';
+
+installZoomLock();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
