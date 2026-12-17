@@ -177,6 +177,31 @@
   flex-shrink: 0;
 }
 
+/* Celular: os seletores ocupam a linha toda e, se não couberem lado a lado,
+   o segundo desce para a linha de baixo (antes passavam da borda da tela) */
+@media (max-width: 599px) {
+  .catalog-filters-right {
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+
+  /* ícone decorativo de filtro: no celular o espaço vai para os textos */
+  .catalog-filters-right > span:not(.select-wrap) {
+    display: none;
+  }
+
+  .catalog-filters-right .select-wrap {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .catalog-filters-right .filter-select {
+    width: 100%;
+    padding: 0 30px 0 14px;
+    text-overflow: ellipsis;
+  }
+}
+
 .filter-select {
   height: 42px;
   padding: 0 36px 0 15px;
@@ -585,10 +610,10 @@
 }
 
 .price-block__current {
-  font-family: var(--font-display);
-  font-size: clamp(1.04rem, 1.7vw, 1.24rem);
+  font-family: var(--font-brand);
+  font-size: clamp(0.9rem, 1.25vw, 1.06rem);
   font-weight: 800;
-  letter-spacing: -0.03em;
+  letter-spacing: 0;
   color: var(--ink-primary);
 }
 
@@ -599,8 +624,8 @@
 }
 
 .price-block__pix strong {
-  font-family: var(--font-display);
-  font-size: clamp(0.84rem, 1.3vw, 0.96rem);
+  font-family: var(--font-brand);
+  font-size: clamp(0.74rem, 1vw, 0.84rem);
   font-weight: 800;
   color: var(--success);
 }
@@ -886,10 +911,10 @@
 }
 
 .rail-card__pix {
-  font-family: var(--font-display);
-  font-size: 1.22rem;
+  font-family: var(--font-brand);
+  font-size: 1.02rem;
   font-weight: 800;
-  letter-spacing: -0.03em;
+  letter-spacing: 0;
   line-height: 1.12;
   color: var(--success);
 }

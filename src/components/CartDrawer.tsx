@@ -330,7 +330,7 @@ export function CartDrawer({
                         <strong
                           key={item.unitPrice * item.quantity}
                           className="anim-fade-soft"
-                          style={{ fontFamily: 'var(--font-display)', fontSize: '0.98rem' }}
+                          style={{ fontFamily: 'var(--font-brand)', fontSize: '0.84rem' }}
                         >
                           {formatBRL(item.unitPrice * item.quantity)}
                         </strong>
@@ -521,7 +521,7 @@ export function CartDrawer({
                   <div
                     key={total}
                     className="anim-fade-soft"
-                    style={{ fontFamily: 'var(--font-display)', fontSize: '1.22rem', fontWeight: 700 }}
+                    style={{ fontFamily: 'var(--font-brand)', fontSize: '1.04rem', fontWeight: 700 }}
                   >
                     {formatBRL(total)}
                   </div>

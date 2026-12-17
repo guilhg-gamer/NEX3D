@@ -142,12 +142,13 @@
 }
 
 .account-card__title {
-  font-family: var(--font-display);
-  font-size: clamp(1.55rem, 3.6vw, 2.15rem);
+  font-family: var(--font-brand);
+  font-size: clamp(1.15rem, 2.6vw, 1.55rem);
   font-weight: 800;
-  line-height: 1.1;
-  letter-spacing: -0.025em;
+  line-height: 1.12;
+  letter-spacing: 0;
   color: #ffffff;
+  text-wrap: balance;
 }
 
 .account-card__subtitle {

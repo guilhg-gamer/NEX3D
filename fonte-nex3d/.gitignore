@@ -1,0 +1,8 @@
+# Rascunhos gerados pelas ferramentas (podem ser recriados)
+preview/
+medidas/
+__pycache__/
+*.pyc
+
+# A raiz do site ignora "dist/" (saída do Vite); aqui dist/ guarda a fonte pronta
+!dist/

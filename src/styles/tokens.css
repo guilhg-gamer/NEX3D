@@ -3,6 +3,17 @@
    Galeria escura + luz azul da marca + vidro líquido nas peças flutuantes.
    Os nomes antigos foram mantidos para compatibilidade com conta/checkout.
    ========================================================================== */
+
+/* Fonte própria da marca (desenhada a partir da logo; só maiúsculas).
+   Faixa de peso 400–900: o navegador nunca cria um negrito falso. */
+@font-face {
+  font-family: 'NEX3D Display';
+  src: url('/assets/fonts/NEX3DDisplay-Regular.woff2') format('woff2');
+  font-weight: 400 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   /* Marca (azuis oficiais da logo) */
   --nex-blue: #0066ff;
@@ -63,6 +74,8 @@
 
   /* Tipografia */
   --font-display: 'Manrope', 'Inter', system-ui, sans-serif;
+  /* Títulos, preços e chamadas — NEX3D Display (larga: usar ~70% do tamanho da Manrope) */
+  --font-brand: 'NEX3D Display', 'Manrope', 'Inter', system-ui, sans-serif;
   --font-accent: 'Instrument Serif', 'Times New Roman', Georgia, serif;
   --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;

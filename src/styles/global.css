@@ -148,17 +148,25 @@ section[id] {
 }
 
 .section-heading {
-  font-family: var(--font-display);
-  font-size: clamp(1.9rem, 4.3vw, 3.35rem);
+  font-family: var(--font-brand);
+  font-size: clamp(1.3rem, 2.9vw, 2.3rem);
   font-weight: 800;
-  line-height: 1.04;
-  letter-spacing: -0.042em;
+  line-height: 1.1;
+  letter-spacing: 0;
   color: var(--ink-primary);
   text-wrap: balance;
 }
 
-/* Palavra de destaque em serifa itálica com luz da marca */
-.section-heading em,
+/* Palavra de destaque: mesma fonte da marca, com a luz azul (como o "3D" da logo) */
+.section-heading em {
+  font-style: normal;
+  background: var(--grad-text);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Serifa itálica de apoio (fora dos títulos) */
 .accent-serif {
   font-family: var(--font-accent);
   font-style: italic;

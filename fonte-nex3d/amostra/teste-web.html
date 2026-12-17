@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Teste web — NEX3D Display</title>
+<style>
+  @font-face {
+    font-family: 'NEX3D Display';
+    src: url('../dist/NEX3DDisplay-Regular.woff2') format('woff2');
+    font-weight: 400 900;
+    font-display: swap;
+  }
+  body { margin: 0; padding: 48px; background: #05070D; color: #F4F6FA; font-family: 'NEX3D Display', monospace; }
+  h1 { font-size: 96px; font-weight: 800; margin: 0 0 24px; letter-spacing: 0; }
+  h1 em { font-style: normal; color: #0066FF; }
+  p { font-size: 40px; margin: 0 0 18px; }
+  .tab { font-variant-numeric: tabular-nums; }
+  .ui { font-family: system-ui, sans-serif; font-size: 16px; color: #8C96AC; margin-top: 32px; }
+</style>
+</head>
+<body>
+  <h1>nex<em>3d</em></h1>
+  <p>AVATAR · LTDA · TAVOLA · “AÇÃO”</p>
+  <p>Ideias que ganham forma.</p>
+  <p>R$ 49,90 · R$ 1.249,00</p>
+  <p class="tab">111,11<br>999,99</p>
+  <div class="ui" id="estado">carregando…</div>
+  <script>
+    document.fonts.load('40px "NEX3D Display"').then(function (f) {
+      var el = document.getElementById('estado');
+      var w1 = (function () { var s = document.createElement('span'); s.style.font = '100px "NEX3D Display"'; s.textContent = 'AV'; document.body.appendChild(s); var w = s.getBoundingClientRect().width; s.remove(); return w; })();
+      var w2 = (function () { var s = document.createElement('span'); s.style.font = '100px "NEX3D Display"'; s.style.fontKerning = 'none'; s.textContent = 'AV'; document.body.appendChild(s); var w = s.getBoundingClientRect().width; s.remove(); return w; })();
+      el.textContent = 'fonte carregada: ' + (f.length > 0) + ' · AV com kerning ' + w1.toFixed(1) + 'px / sem ' + w2.toFixed(1) + 'px';
+    });
+  </script>
+</body>
+</html>

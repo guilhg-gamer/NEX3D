@@ -323,8 +323,8 @@ export function ProductModal({
                   key={totalPrice}
                   className="anim-fade-soft"
                   style={{
-                    fontFamily: 'var(--font-display)',
-                    fontSize: '1.42rem',
+                    fontFamily: 'var(--font-brand)',
+                    fontSize: '1.16rem',
                     fontWeight: 800,
                   }}
                 >

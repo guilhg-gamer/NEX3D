@@ -395,10 +395,10 @@
 }
 
 .quote-price-main {
-  font-family: var(--font-display);
-  font-size: clamp(1.9rem, 3vw, 2.5rem);
+  font-family: var(--font-brand);
+  font-size: clamp(1.4rem, 2.2vw, 1.8rem);
   font-weight: 800;
-  letter-spacing: -0.045em;
+  letter-spacing: 0;
   color: #ffffff;
 }
 
@@ -835,22 +835,20 @@
 }
 
 .final-cta-card__title {
-  font-family: var(--font-display);
-  font-size: clamp(1.9rem, 3.8vw, 3.1rem);
+  font-family: var(--font-brand);
+  font-size: clamp(1.3rem, 2.6vw, 2.15rem);
   font-weight: 800;
-  line-height: 1.02;
-  letter-spacing: -0.045em;
+  line-height: 1.1;
+  letter-spacing: 0;
   color: #ffffff;
-  max-width: 15ch;
+  max-width: 17ch;
   text-wrap: balance;
 }
 
+/* No cartão azul, o destaque fica em azul-noite (branco + escuro, como as duas cores da logo) */
 .final-cta-card__title em {
-  font-family: var(--font-accent);
-  font-style: italic;
-  font-weight: 400;
-  font-size: 1.1em;
-  letter-spacing: -0.01em;
+  font-style: normal;
+  color: #04133a;
 }
 
 .final-cta-card__desc {
@@ -876,9 +874,10 @@
   min-height: 50px;
   padding: 0 24px;
   border-radius: 15px;
-  font-family: var(--font-display);
-  font-size: 0.92rem;
+  font-family: var(--font-brand);
+  font-size: 0.78rem;
   font-weight: 800;
+  letter-spacing: 0.02em;
   transition:
     transform 260ms var(--ease-out),
     background-color 220ms,
