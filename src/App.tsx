@@ -214,23 +214,53 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  // Destaque automático da aba ativa no Android Bottom Nav conforme o scroll
+  // Destaque automático da aba ativa no Android Bottom Nav (throttled via rAF e offsets em cache)
   useEffect(() => {
-    const onScroll = () => {
-      const customEl = document.getElementById('sob-medida');
+    if (route !== '/') return;
+    if (typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 960px)').matches) {
+      return;
+    }
+    let catalogTop = Infinity;
+    let customTop = Infinity;
+    let ticking = false;
+
+    const measure = () => {
       const catalogEl = document.getElementById('catalogo');
+      const customEl = document.getElementById('sob-medida');
+      catalogTop = catalogEl ? catalogEl.offsetTop : Infinity;
+      customTop = customEl ? customEl.offsetTop : Infinity;
+    };
+
+    const update = () => {
       const y = window.scrollY + 260;
-      if (customEl && y >= customEl.offsetTop) {
-        setMobileTab('sob-medida');
-      } else if (catalogEl && y >= catalogEl.offsetTop) {
-        setMobileTab('loja');
-      } else {
-        setMobileTab('inicio');
+      const next: 'inicio' | 'loja' | 'sob-medida' =
+        y >= customTop ? 'sob-medida' : y >= catalogTop ? 'loja' : 'inicio';
+      setMobileTab((prev) => (prev === next ? prev : next));
+      ticking = false;
+    };
+
+    const onScroll = () => {
+      if (!ticking) {
+        ticking = true;
+        requestAnimationFrame(update);
       }
     };
+
+    const onResize = () => {
+      measure();
+      onScroll();
+    };
+
+    measure();
+    const initTimer = window.setTimeout(onResize, 350);
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
+    window.addEventListener('resize', onResize, { passive: true });
+    return () => {
+      window.clearTimeout(initTimer);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [route, category, materialFilter]);
 
   const notify = useCallback((msg: string) => {
     setToastText(msg);

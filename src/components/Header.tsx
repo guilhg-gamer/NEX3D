@@ -1,6 +1,6 @@
 import { Heart, Search, ShoppingBag, User } from 'lucide-react';
 import { usePulseOnChange } from '../hooks/useAnimatedPresence';
-import { hapticTap, spawnGlassRipple, useScrollProgress } from '../hooks/useAndroidUX';
+import { hapticTap, spawnGlassRipple, useScrollProgressBar } from '../hooks/useAndroidUX';
 import type { UserProfile } from '../services/api';
 
 interface HeaderProps {
@@ -24,7 +24,7 @@ export function Header({
 }: HeaderProps) {
   const cartPulsing = usePulseOnChange(cartCount);
   const wishPulsing = usePulseOnChange(wishlistCount);
-  const scrollProgress = useScrollProgress();
+  const progressBarRef = useScrollProgressBar();
   const firstName = user ? user.name.split(' ')[0] : null;
 
   return (
@@ -32,8 +32,8 @@ export function Header({
       <div className="floating-header liquid-glass">
         {/* Barra luminosa de progresso de leitura integrada ao vidro */}
         <span
+          ref={progressBarRef}
           className="header-scroll-progress"
-          style={{ width: `${scrollProgress}%` }}
           aria-hidden="true"
         />
 

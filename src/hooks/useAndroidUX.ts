@@ -11,16 +11,20 @@ export function installZoomLock() {
   if (w.__nex3dZoomLocked) return;
   w.__nex3dZoomLocked = true;
 
-  // Bloqueia Ctrl/Cmd + scroll e pinça no trackpad (PC/Mac)
-  window.addEventListener(
-    'wheel',
-    (e: WheelEvent) => {
-      if (e.ctrlKey || e.metaKey) {
-        e.preventDefault();
-      }
-    },
-    { passive: false }
-  );
+  // Bloqueia Ctrl/Cmd + scroll e pinça no trackpad (apenas PC/Mac — não trava rolagem no celular)
+  const isFinePointer =
+    typeof window.matchMedia === 'function' && window.matchMedia('(pointer: fine)').matches;
+  if (isFinePointer) {
+    window.addEventListener(
+      'wheel',
+      (e: WheelEvent) => {
+        if (e.ctrlKey || e.metaKey) {
+          e.preventDefault();
+        }
+      },
+      { passive: false }
+    );
+  }
 
   // Bloqueia atalhos Ctrl/Cmd + (+, -, =, 0)
   window.addEventListener('keydown', (e: KeyboardEvent) => {
@@ -45,35 +49,33 @@ export function installZoomLock() {
   document.addEventListener('gesturechange', blockGesture, { passive: false });
   document.addEventListener('gestureend', blockGesture, { passive: false });
 
-  // Bloqueia pinça multi-toque (mobile)
+  // No celular, touch-action: pan-x pan-y já bloqueia pinça e duplo toque direto na GPU.
+  // Para manter a rolagem com 1 dedo 100% nativa (sem travar no JS), só ativamos o listener
+  // não-passivo de touchmove enquanto houver 2+ dedos simultâneos na tela.
+  const blockPinchMove = (e: TouchEvent) => {
+    if (e.touches.length > 1) {
+      e.preventDefault();
+    }
+  };
+  let pinchListenerActive = false;
   document.addEventListener(
-    'touchmove',
+    'touchstart',
     (e: TouchEvent) => {
-      if (e.touches.length > 1) {
-        e.preventDefault();
+      if (e.touches.length > 1 && !pinchListenerActive) {
+        pinchListenerActive = true;
+        document.addEventListener('touchmove', blockPinchMove, { passive: false });
       }
     },
-    { passive: false }
+    { passive: true }
   );
-
-  // Bloqueia duplo toque para zoom (preservando toques rápidos em controles interativos)
-  let lastTouchEnd = 0;
-  document.addEventListener(
-    'touchend',
-    (e: TouchEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (target && target.closest('button, a, input, select, textarea, label')) {
-        lastTouchEnd = Date.now();
-        return;
-      }
-      const now = Date.now();
-      if (now - lastTouchEnd <= 300) {
-        e.preventDefault();
-      }
-      lastTouchEnd = now;
-    },
-    { passive: false }
-  );
+  const releasePinch = (e: TouchEvent) => {
+    if (e.touches.length <= 1 && pinchListenerActive) {
+      pinchListenerActive = false;
+      document.removeEventListener('touchmove', blockPinchMove);
+    }
+  };
+  document.addEventListener('touchend', releasePinch, { passive: true });
+  document.addEventListener('touchcancel', releasePinch, { passive: true });
 }
 
 /**
@@ -190,17 +192,26 @@ export function useGlobalScrollReveal(dependencyKey?: string) {
 }
 
 /**
- * Progresso de leitura da página (0 a 100) para a barra luminosa do header Liquid Glass.
+ * Atualiza a barra de progresso de leitura diretamente via transform: scaleX()
+ * (sem re-render React e sem reflow durante a rolagem — 60fps no celular).
  */
-export function useScrollProgress() {
-  const [progress, setProgress] = useState(0);
+export function useScrollProgressBar() {
+  const barRef = useRef<HTMLSpanElement | null>(null);
 
   useEffect(() => {
     let ticking = false;
+    let docHeight = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+
+    const measure = () => {
+      docHeight = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    };
+
     const update = () => {
-      const scrollTop = window.scrollY;
-      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
-      setProgress(docHeight > 0 ? Math.min(100, Math.max(0, (scrollTop / docHeight) * 100)) : 0);
+      const el = barRef.current;
+      if (el) {
+        const ratio = docHeight > 0 ? Math.min(1, Math.max(0, window.scrollY / docHeight)) : 0;
+        el.style.transform = `scaleX(${ratio})`;
+      }
       ticking = false;
     };
 
@@ -211,10 +222,28 @@ export function useScrollProgress() {
       }
     };
 
+    const onResize = () => {
+      measure();
+      onScroll();
+    };
+
+    measure();
     update();
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    window.addEventListener('resize', onResize, { passive: true });
+
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(onResize);
+      ro.observe(document.documentElement);
+    }
+
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onResize);
+      ro?.disconnect();
+    };
   }, []);
 
-  return progress;
+  return barRef;
 }

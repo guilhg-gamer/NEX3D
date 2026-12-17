@@ -65,7 +65,7 @@ declare global {
           brickType: string,
           containerId: string,
           settings: Record<string, unknown>
-        ) => Promise<{ unmount: () => void }>;
+        ) => Promise<{ unmount: () => void | Promise<void> }>;
       };
     };
   }
@@ -189,8 +189,9 @@ export function TransparentCheckoutPage({
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [orderCanceled, setOrderCanceled] = useState(false);
 
-  const brickControllerRef = useRef<{ unmount: () => void } | null>(null);
-  const walletControllerRef = useRef<{ unmount: () => void } | null>(null);
+  const brickControllerRef = useRef<{ unmount: () => void | Promise<void> } | null>(null);
+  const brickOpRef = useRef<Promise<void>>(Promise.resolve());
+  const walletControllerRef = useRef<{ unmount: () => void | Promise<void> } | null>(null);
   const pixRequestedRef = useRef(false);
   const walletRequestedRef = useRef(false);
   const expireNotifiedRef = useRef(false);
@@ -429,9 +430,11 @@ export function TransparentCheckoutPage({
     };
   }, [tab, pixData, orderCanceled]);
 
-  // Monta o Payment Brick oficial do Mercado Pago (Crédito / Débito+Pré-pago / Boleto)
+  // Monta o Card Payment Brick (Crédito ou Débito/Pré-pago, sem seletor genérico "Cartão de crédito")
+  // ou o Payment Brick (Boleto) do Mercado Pago, serializando unmount/create para evitar "Brick already initialized".
   useEffect(() => {
-    const isBrickTab = tab === 'credit' || tab === 'debit' || (tab === 'ticket' && !ticketData);
+    const isCardTab = tab === 'credit' || tab === 'debit';
+    const isBrickTab = isCardTab || (tab === 'ticket' && !ticketData);
     if (!resumeLoaded || orderCanceled || !isBrickTab || !mpConfig?.configured || !mpConfig.publicKey) {
       return;
     }
@@ -444,88 +447,196 @@ export function TransparentCheckoutPage({
     const userNameParts = (user?.name || '').trim().split(/\s+/);
     const payerFirstName = userNameParts[0] || undefined;
     const payerLastName = userNameParts.slice(1).join(' ') || undefined;
+    const publicKey = mpConfig.publicKey;
+    const currentTab = tab;
 
-    loadMercadoPagoSdk()
-      .then(async () => {
-        if (!active || !window.MercadoPago || !mpConfig.publicKey) return;
-        const container = document.getElementById(containerId);
-        if (container) container.innerHTML = '';
+    const brickStyle = {
+      theme: 'dark',
+      customVariables: {
+        baseColor: '#0066FF',
+        formBackgroundColor: '#0D1426',
+        inputBackgroundColor: '#0A0F1E',
+        textPrimaryColor: '#F8FAFC',
+        textSecondaryColor: '#9EB0CF',
+        borderRadiusMedium: '12px',
+      },
+    };
 
-        const mp = new window.MercadoPago(mpConfig.publicKey, { locale: 'pt-BR' });
-        const bricksBuilder = mp.bricks();
+    const mountTask = async () => {
+      if (brickControllerRef.current) {
+        const prev = brickControllerRef.current;
+        brickControllerRef.current = null;
+        try {
+          await prev.unmount();
+        } catch {
+          // ignora erro ao desmontar instância anterior
+        }
+      }
+      if (!active) return;
 
-        const paymentMethods =
-          tab === 'credit'
-            ? {
-                creditCard: 'all',
-                maxInstallments: STORE_CONFIG.maxInstallments,
-              }
-            : tab === 'debit'
-            ? {
-                debitCard: 'all',
-                prepaidCard: 'all',
-                maxInstallments: 1,
-              }
-            : {
-                ticket: 'all',
-              };
+      await loadMercadoPagoSdk();
+      if (!active || !window.MercadoPago) return;
 
-        const controller = await bricksBuilder.create('payment', containerId, {
-          initialization: {
-            amount: cardTotal,
-            payer: {
-              email: user?.email || 'pedido@nex3d.com.br',
-              ...(payerFirstName ? { firstName: payerFirstName } : {}),
-              ...(payerLastName ? { lastName: payerLastName } : {}),
-              ...(user?.cep
-                ? {
-                    address: {
-                      zipCode: user.cep.replace(/\D/g, ''),
-                      neighborhood: user.neighborhood || undefined,
-                      city: 'São Luís',
-                      federalUnit: 'MA',
-                    },
-                  }
-                : {}),
-            },
-          },
-          customization: {
-            visual: {
-              hideFormTitle: true,
-              style: {
-                theme: 'dark',
-                customVariables: {
-                  baseColor: '#0066FF',
-                  formBackgroundColor: '#0D1426',
-                  inputBackgroundColor: '#0A0F1E',
-                  textPrimaryColor: '#F8FAFC',
-                  textSecondaryColor: '#9EB0CF',
-                  borderRadiusMedium: '12px',
-                },
+      const container = document.getElementById(containerId);
+      if (!container) return;
+      container.innerHTML = '';
+
+      const mp = new window.MercadoPago(publicKey, { locale: 'pt-BR' });
+      const bricksBuilder = mp.bricks();
+
+      const brickType = isCardTab ? 'cardPayment' : 'payment';
+      const settings: Record<string, unknown> = isCardTab
+        ? {
+            initialization: {
+              amount: cardTotal,
+              payer: {
+                email: user?.email || 'pedido@nex3d.com.br',
               },
-              texts:
-                tab === 'debit'
-                  ? { formTitle: 'Cartão de débito ou pré-pago' }
-                  : tab === 'ticket'
-                  ? { formTitle: 'Boleto bancário', formSubmit: 'Gerar boleto bancário' }
-                  : { formTitle: 'Cartão de crédito' },
             },
-            paymentMethods,
-          },
-          callbacks: {
-            onReady: () => {
-              if (active) setBrickLoading(false);
+            customization: {
+              visual: {
+                hideFormTitle: true,
+                style: brickStyle,
+                texts:
+                  currentTab === 'debit'
+                    ? {
+                        formTitle: 'Cartão de débito ou pré-pago',
+                        formSubmit: 'Pagar no débito',
+                      }
+                    : {
+                        formTitle: 'Cartão de crédito',
+                        formSubmit: 'Pagar no crédito',
+                      },
+              },
+              paymentMethods:
+                currentTab === 'debit'
+                  ? {
+                      minInstallments: 1,
+                      maxInstallments: 1,
+                      types: {
+                        excluded: ['credit_card'],
+                      },
+                    }
+                  : {
+                      maxInstallments: STORE_CONFIG.maxInstallments,
+                      types: {
+                        excluded: ['debit_card'],
+                      },
+                    },
             },
-            onSubmit: async ({
-              selectedPaymentMethod,
-              formData,
-            }: {
-              selectedPaymentMethod?: string;
-              formData: Record<string, unknown>;
-            }) => {
-              setErrorMsg(null);
-              try {
-                if (tab === 'ticket' || selectedPaymentMethod === 'ticket') {
+            callbacks: {
+              onReady: () => {
+                if (active) setBrickLoading(false);
+              },
+              onSubmit: async (raw: Record<string, unknown>) => {
+                setErrorMsg(null);
+                const formData = (
+                  raw && typeof raw === 'object' && 'formData' in raw && raw.formData
+                    ? raw.formData
+                    : raw
+                ) as Record<string, unknown>;
+                const paymentType = String(
+                  formData.payment_type_id ||
+                    (raw && typeof raw === 'object' && 'selectedPaymentMethod' in raw
+                      ? raw.selectedPaymentMethod
+                      : '') ||
+                    ''
+                );
+
+                if (currentTab === 'debit' && paymentType === 'credit_card') {
+                  const msg = 'Este cartão é de crédito. Troque para a aba Crédito para pagar com ele.';
+                  setErrorMsg(msg);
+                  throw new Error(msg);
+                }
+
+                const resolvedCardType: 'credit' | 'debit' | 'prepaid' =
+                  paymentType === 'prepaid_card'
+                    ? 'prepaid'
+                    : paymentType === 'debit_card'
+                    ? 'debit'
+                    : currentTab === 'debit'
+                    ? 'debit'
+                    : 'credit';
+
+                try {
+                  const res = await api.createMpCardPayment({
+                    resumeOrderCode: activeOrderCode || undefined,
+                    cardType: resolvedCardType,
+                    token: String(formData.token || ''),
+                    payment_method_id: String(formData.payment_method_id || ''),
+                    issuer_id: formData.issuer_id as string | number | undefined,
+                    installments:
+                      resolvedCardType === 'credit' ? Number(formData.installments || 1) : 1,
+                    payer: formData.payer as
+                      | { email?: string; identification?: { type: string; number: string } }
+                      | undefined,
+                    cep: activeSummary.cep,
+                    subtotal: activeSummary.subtotal,
+                    discount: activeSummary.couponDiscount,
+                    shipping: shippingCost,
+                    total: cardTotal,
+                    items: activeItems,
+                  });
+                  sessionStorage.setItem('nex3d_pending_order', res.orderCode);
+                  hapticTap([14, 28, 18]);
+                  onPaymentApprovedRef.current(res.orderCode);
+                } catch (err) {
+                  const msg =
+                    err instanceof Error ? err.message : 'Não foi possível concluir o pagamento.';
+                  setErrorMsg(msg);
+                  throw err;
+                }
+              },
+              onError: (err: unknown) => {
+                console.error('[MP Card Brick Error]', err);
+                if (!active) return;
+                setBrickLoading(false);
+                const errObj = err as { type?: string; message?: string; cause?: string } | null;
+                if (errObj?.type === 'critical') {
+                  setErrorMsg(
+                    errObj.message ||
+                      'Não foi possível carregar o formulário de cartão. Tente outra aba ou recarregue.'
+                  );
+                }
+              },
+            },
+          }
+        : {
+            initialization: {
+              amount: cardTotal,
+              payer: {
+                email: user?.email || 'pedido@nex3d.com.br',
+                ...(payerFirstName ? { firstName: payerFirstName } : {}),
+                ...(payerLastName ? { lastName: payerLastName } : {}),
+                ...(user?.cep
+                  ? {
+                      address: {
+                        zipCode: user.cep.replace(/\D/g, ''),
+                        neighborhood: user.neighborhood || undefined,
+                        city: 'São Luís',
+                        federalUnit: 'MA',
+                      },
+                    }
+                  : {}),
+              },
+            },
+            customization: {
+              visual: {
+                hideFormTitle: true,
+                style: brickStyle,
+                texts: { formTitle: 'Boleto bancário', formSubmit: 'Gerar boleto bancário' },
+              },
+              paymentMethods: {
+                ticket: 'all',
+              },
+            },
+            callbacks: {
+              onReady: () => {
+                if (active) setBrickLoading(false);
+              },
+              onSubmit: async ({ formData }: { formData: Record<string, unknown> }) => {
+                setErrorMsg(null);
+                try {
                   const res = await api.createMpTicketPayment({
                     resumeOrderCode: activeOrderCode || undefined,
                     payment_method_id: String(formData.payment_method_id || 'bolbradesco'),
@@ -568,82 +679,63 @@ export function TransparentCheckoutPage({
                   });
                   hapticTap([14, 24, 14]);
                   onNotifyRef.current('Boleto gerado! Copie o código de barras ou abra o PDF.');
-                  return;
+                } catch (err) {
+                  const msg =
+                    err instanceof Error ? err.message : 'Não foi possível gerar o boleto.';
+                  setErrorMsg(msg);
+                  throw err;
                 }
-
-                const resolvedCardType: 'credit' | 'debit' | 'prepaid' =
-                  selectedPaymentMethod === 'prepaid_card'
-                    ? 'prepaid'
-                    : selectedPaymentMethod === 'debit_card'
-                    ? 'debit'
-                    : tab === 'debit'
-                    ? 'debit'
-                    : 'credit';
-
-                const res = await api.createMpCardPayment({
-                  resumeOrderCode: activeOrderCode || undefined,
-                  cardType: resolvedCardType,
-                  token: String(formData.token || ''),
-                  payment_method_id: String(formData.payment_method_id || ''),
-                  issuer_id: formData.issuer_id as string | number | undefined,
-                  installments: resolvedCardType === 'credit' ? Number(formData.installments || 1) : 1,
-                  payer: formData.payer as
-                    | { email?: string; identification?: { type: string; number: string } }
-                    | undefined,
-                  cep: activeSummary.cep,
-                  subtotal: activeSummary.subtotal,
-                  discount: activeSummary.couponDiscount,
-                  shipping: shippingCost,
-                  total: cardTotal,
-                  items: activeItems,
-                });
-                sessionStorage.setItem('nex3d_pending_order', res.orderCode);
-                hapticTap([14, 28, 18]);
-                onPaymentApprovedRef.current(res.orderCode);
-              } catch (err) {
-                const msg =
-                  err instanceof Error ? err.message : 'Não foi possível concluir o pagamento.';
-                setErrorMsg(msg);
-                throw err;
-              }
+              },
+              onError: (err: unknown) => {
+                console.error('[MP Ticket Brick Error]', err);
+                if (!active) return;
+                setBrickLoading(false);
+                const errObj = err as { type?: string; message?: string } | null;
+                if (errObj?.type === 'critical') {
+                  setErrorMsg(
+                    errObj.message ||
+                      'Não foi possível carregar o boleto. Tente outra aba ou recarregue.'
+                  );
+                }
+              },
             },
-            onError: (err: unknown) => {
-              console.error('[MP Brick Error]', err);
-              if (!active) return;
-              setBrickLoading(false);
-              const errObj = err as { type?: string; message?: string; cause?: string } | null;
-              if (errObj?.type === 'critical') {
-                setErrorMsg(
-                  errObj.message ||
-                    'Não foi possível carregar este meio de pagamento. Tente outra aba ou recarregue.'
-                );
-              }
-            },
-          },
-        });
+          };
 
-        if (active) {
-          brickControllerRef.current = controller;
-        } else {
-          controller.unmount();
+      const controller = await bricksBuilder.create(brickType, containerId, settings);
+      if (active) {
+        brickControllerRef.current = controller;
+      } else {
+        try {
+          await controller.unmount();
+        } catch {
+          // ignora
         }
-      })
+      }
+    };
+
+    brickOpRef.current = brickOpRef.current
+      .then(mountTask)
       .catch((err) => {
         if (active) {
           setBrickLoading(false);
-          setErrorMsg(err instanceof Error ? err.message : 'Erro ao carregar formulário de pagamento.');
+          setErrorMsg(
+            err instanceof Error ? err.message : 'Erro ao carregar formulário de pagamento.'
+          );
         }
       });
 
     return () => {
       active = false;
-      if (brickControllerRef.current) {
-        try {
-          brickControllerRef.current.unmount();
-        } catch {
-          // ignora
-        }
+      const ctrl = brickControllerRef.current;
+      if (ctrl) {
         brickControllerRef.current = null;
+        brickOpRef.current = brickOpRef.current.then(async () => {
+          try {
+            await ctrl.unmount();
+          } catch {
+            // ignora
+          }
+        });
       }
     };
   }, [tab, ticketData, mpConfig, cardTotal, user, activeSummary, shippingCost, activeItems, activeOrderCode, resumeLoaded, orderCanceled]);
@@ -1201,20 +1293,10 @@ export function TransparentCheckoutPage({
 
                   {tab === 'debit' && (
                     <div className="pay-note">
-                      Aceita <strong>Elo Débito</strong> (incl. Caixa Virtual) e cartões{' '}
-                      <strong>pré-pago / débito virtual</strong> Visa, Mastercard e Elo. Se o seu
-                      banco pedir validação extra no débito Visa/Master, use{' '}
-                      <button
-                        type="button"
-                        className="account-link-btn"
-                        onClick={() => {
-                          setErrorMsg(null);
-                          setTab('wallet');
-                        }}
-                      >
-                        Mercado Pago
-                      </button>{' '}
-                      ou{' '}
+                      Digite direto seu cartão <strong>Elo Débito</strong> (incl. Caixa Virtual) ou{' '}
+                      <strong>pré-pago / débito virtual</strong> (Visa, Mastercard e Elo) — sempre{' '}
+                      <strong>à vista</strong> (cartões de crédito ficam bloqueados nesta aba). Se o
+                      seu banco pedir débito físico Visa/Master fora do Checkout Transparente, use{' '}
                       <button
                         type="button"
                         className="account-link-btn"
@@ -1224,6 +1306,17 @@ export function TransparentCheckoutPage({
                         }}
                       >
                         Pix (-5%)
+                      </button>{' '}
+                      ou{' '}
+                      <button
+                        type="button"
+                        className="account-link-btn"
+                        onClick={() => {
+                          setErrorMsg(null);
+                          setTab('wallet');
+                        }}
+                      >
+                        Mercado Pago
                       </button>
                       .
                     </div>
