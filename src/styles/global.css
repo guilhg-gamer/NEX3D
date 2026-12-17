@@ -1,3 +1,6 @@
+/* ==========================================================================
+   NEX3D — Base, Tipografia, Botões e Movimento global
+   ========================================================================== */
 *,
 *::before,
 *::after {
@@ -11,7 +14,7 @@ html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   font-size: 16px;
-  background-color: var(--nex-night);
+  background-color: var(--bg-canvas);
   color-scheme: dark;
   touch-action: pan-x pan-y;
 }
@@ -20,12 +23,19 @@ body {
   font-family: var(--font-sans);
   color: var(--ink-primary);
   background-color: var(--bg-canvas);
-  line-height: 1.45;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
   overflow-x: hidden;
+  overflow-x: clip;
   -webkit-tap-highlight-color: transparent;
   touch-action: pan-x pan-y;
+}
+
+::selection {
+  background: rgba(0, 140, 255, 0.38);
+  color: #ffffff;
 }
 
 @media (max-width: 768px) {
@@ -65,18 +75,18 @@ a {
 
 :focus-visible {
   outline: 2px solid var(--nex-cyan);
-  outline-offset: 2px;
+  outline-offset: 3px;
 }
 
 section[id] {
-  scroll-margin-top: 104px;
+  scroll-margin-top: 96px;
 }
 
 .container {
   width: 100%;
   max-width: var(--container-max);
   margin-inline: auto;
-  padding-inline: clamp(16px, 4vw, 36px);
+  padding-inline: clamp(16px, 4vw, 40px);
 }
 
 .sr-only {
@@ -91,139 +101,206 @@ section[id] {
   border: 0;
 }
 
-/* Chapéu técnico oficial (Manual pág. 12: Ciano Camada #00AEFF, caixa alta espaçado) */
+/* --------------------------------------------------------------------------
+   Tipografia de seção
+   -------------------------------------------------------------------------- */
 .mono-eyebrow {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  font-family: var(--font-display);
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.14em;
+  gap: 10px;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--nex-cyan);
+  color: var(--nex-ice);
 }
 
 .mono-eyebrow--dark {
-  color: var(--nex-cyan);
+  color: var(--nex-ice);
+}
+
+/* Assinatura "camadas": 3 filetes empilhados quando o chapéu não traz ícone */
+.mono-eyebrow:not(:has(.brand-stripe, .mono-eyebrow-dot))::before,
+.brand-stripe {
+  content: '';
+  display: inline-block;
+  flex-shrink: 0;
+  width: 16px;
+  height: 2px;
+  margin-block: 5px;
+  border-radius: 2px;
+  background: var(--nex-cyan);
+  box-shadow:
+    0 -4px 0 rgba(0, 174, 255, 0.55),
+    0 4px 0 rgba(0, 174, 255, 0.22);
 }
 
 .mono-eyebrow-dot {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
   border-radius: 50%;
   background: var(--nex-cyan);
-  box-shadow: 0 0 0 4px rgba(0, 174, 255, 0.22);
+  box-shadow:
+    0 0 0 3px rgba(0, 174, 255, 0.16),
+    0 0 12px rgba(0, 174, 255, 0.85);
 }
 
-/* Títulos oficiais: Montserrat ExtraBold 800, entrelinha 1.1 (Manual pág. 11 e 12) */
 .section-heading {
   font-family: var(--font-display);
-  font-size: clamp(1.7rem, 3.4vw, 2.6rem);
+  font-size: clamp(1.9rem, 4.3vw, 3.35rem);
   font-weight: 800;
-  line-height: 1.1;
-  letter-spacing: -0.025em;
+  line-height: 1.04;
+  letter-spacing: -0.042em;
   color: var(--ink-primary);
+  text-wrap: balance;
+}
+
+/* Palavra de destaque em serifa itálica com luz da marca */
+.section-heading em,
+.accent-serif {
+  font-family: var(--font-accent);
+  font-style: italic;
+  font-weight: 400;
+  font-size: 1.1em;
+  letter-spacing: -0.01em;
+  padding-right: 0.08em;
+  background: var(--grad-text);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 .section-subtitle {
-  font-size: clamp(0.94rem, 1.35vw, 1.04rem);
+  font-size: clamp(0.96rem, 1.3vw, 1.06rem);
   color: var(--ink-secondary);
-  max-width: 58ch;
-  line-height: 1.45;
+  max-width: 56ch;
+  line-height: 1.6;
+  text-wrap: pretty;
 }
 
 .section-subtitle--dark {
   color: var(--ink-secondary);
 }
 
-/* Botões padrão */
+/* --------------------------------------------------------------------------
+   Botões
+   -------------------------------------------------------------------------- */
 .btn {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 9px;
   min-height: 46px;
   padding: 0 22px;
-  border-radius: 12px;
+  border-radius: 14px;
+  border: 1px solid transparent;
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: 0.9rem;
+  font-size: 0.92rem;
   letter-spacing: -0.01em;
-  transition:
-    transform 180ms var(--ease-out),
-    background-color 180ms var(--ease-smooth),
-    border-color 180ms var(--ease-smooth),
-    box-shadow 180ms var(--ease-smooth),
-    color 180ms var(--ease-smooth);
   white-space: nowrap;
+  transition:
+    transform 220ms var(--ease-out),
+    background-color 220ms var(--ease-smooth),
+    border-color 220ms var(--ease-smooth),
+    box-shadow 260ms var(--ease-smooth),
+    color 200ms var(--ease-smooth),
+    filter 220ms var(--ease-smooth);
 }
 
 .btn:active {
   transform: scale(0.97);
 }
 
+.btn:disabled {
+  cursor: not-allowed;
+  filter: saturate(0.4) brightness(0.8);
+}
+
 .btn--primary {
-  background: var(--grad-camada);
   color: #ffffff;
-  box-shadow: var(--shadow-blue);
+  background: var(--grad-button);
+  border-color: rgba(140, 200, 255, 0.42);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.36),
+    inset 0 -3px 8px rgba(0, 30, 120, 0.32),
+    0 12px 26px -10px rgba(0, 102, 255, 0.8);
+  text-shadow: 0 1px 1px rgba(0, 30, 110, 0.3);
+}
+
+/* Brilho que atravessa o botão no hover (só transform: barato na GPU) */
+.btn--primary::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 60%;
+  z-index: -1;
+  background: linear-gradient(100deg, transparent 0%, rgba(255, 255, 255, 0.34) 50%, transparent 100%);
+  transform: translate3d(-130%, 0, 0) skewX(-18deg);
+  transition: transform 700ms var(--ease-out);
+  pointer-events: none;
+}
+
+.btn--dark {
+  color: #ffffff;
+  background: var(--nex-blue);
+  border-color: rgba(140, 200, 255, 0.32);
+}
+
+.btn--ghost-dark {
+  color: #ffffff;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.035) 100%);
+  border-color: rgba(255, 255, 255, 0.15);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.btn--outline {
+  color: var(--ink-primary);
+  background: rgba(255, 255, 255, 0.035);
+  border-color: var(--border-strong);
+}
+
+.btn--whatsapp {
+  color: #ffffff;
+  background: linear-gradient(180deg, #2fcf6c 0%, #17a34a 100%);
+  border-color: rgba(140, 255, 180, 0.35);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 12px 26px -12px rgba(22, 163, 74, 0.8);
 }
 
 @media (hover: hover) {
   .btn--primary:hover {
     filter: brightness(1.08);
     transform: translateY(-1px);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.42),
+      inset 0 -3px 8px rgba(0, 30, 120, 0.3),
+      0 18px 36px -12px rgba(0, 120, 255, 0.9);
   }
-}
-
-.btn--dark {
-  background: var(--nex-blue);
-  color: #ffffff;
-}
-
-@media (hover: hover) {
+  .btn--primary:hover::after {
+    transform: translate3d(260%, 0, 0) skewX(-18deg);
+  }
   .btn--dark:hover {
     background: var(--nex-blue-hover);
     transform: translateY(-1px);
   }
-}
-
-.btn--ghost-dark {
-  background: rgba(255, 255, 255, 0.06);
-  color: #ffffff;
-  border: 1px solid var(--border-strong);
-  backdrop-filter: blur(10px);
-}
-
-@media (hover: hover) {
   .btn--ghost-dark:hover {
-    background: rgba(255, 255, 255, 0.13);
-    border-color: rgba(0, 174, 255, 0.45);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.06) 100%);
+    border-color: rgba(143, 216, 255, 0.45);
   }
-}
-
-.btn--outline {
-  background: var(--bg-surface-elevated);
-  color: var(--ink-primary);
-  border: 1px solid var(--border-strong);
-}
-
-@media (hover: hover) {
   .btn--outline:hover {
-    border-color: var(--nex-cyan);
-    color: var(--nex-cyan);
+    border-color: rgba(0, 174, 255, 0.6);
+    color: var(--nex-ice);
+    background: rgba(0, 174, 255, 0.07);
   }
-}
-
-.btn--whatsapp {
-  background: #16a34a;
-  color: #ffffff;
-  box-shadow: 0 8px 24px rgba(22, 163, 74, 0.28);
-}
-
-@media (hover: hover) {
   .btn--whatsapp:hover {
-    background: #15803d;
+    filter: brightness(1.07);
     transform: translateY(-1px);
   }
 }
@@ -231,6 +308,7 @@ section[id] {
 .btn--sm {
   min-height: 38px;
   padding: 0 15px;
+  border-radius: 12px;
   font-size: 0.82rem;
 }
 
@@ -238,25 +316,186 @@ section[id] {
   width: 100%;
 }
 
-/* Custom scrollbar escura no PC */
+/* Confirmação ao adicionar item */
+.is-added {
+  background: linear-gradient(180deg, #34d27a 0%, #16a34a 100%) !important;
+  border-color: rgba(160, 255, 200, 0.45) !important;
+  box-shadow: 0 12px 28px -10px rgba(34, 197, 94, 0.8) !important;
+}
+
+/* --------------------------------------------------------------------------
+   Movimento — só opacity/transform (compositor), sem camadas permanentes
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: no-preference) {
+  [data-reveal]:not([data-revealed='true']) {
+    opacity: 0;
+    transform: translate3d(0, 26px, 0);
+  }
+
+  [data-reveal][data-revealed='true'] {
+    animation: nexReveal 760ms var(--ease-glide) var(--reveal-delay, 0ms) backwards;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) and (max-width: 768px) {
+  [data-reveal]:not([data-revealed='true']) {
+    transform: translate3d(0, 16px, 0);
+  }
+
+  [data-reveal][data-revealed='true'] {
+    animation-name: nexRevealShort;
+    animation-duration: 560ms;
+  }
+}
+
+@keyframes nexReveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 26px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes nexRevealShort {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.anim-hero-in {
+  animation: heroFadeUp 820ms var(--ease-glide) backwards;
+}
+
+@keyframes heroFadeUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.anim-bag-pop {
+  animation: bagPop 480ms var(--ease-spring);
+}
+
+.anim-pop {
+  animation: gentlePop 420ms var(--ease-spring);
+}
+
+.anim-fade-soft {
+  animation: fadeSoft 280ms var(--ease-out);
+}
+
+.anim-item-enter {
+  animation: itemGlideIn 420ms var(--ease-glide) backwards;
+}
+
+.spin {
+  animation: spinAnim 900ms linear infinite;
+}
+
+@keyframes bagPop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.14); }
+  70% { transform: scale(0.96); }
+  100% { transform: scale(1); }
+}
+
+@keyframes gentlePop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+
+@keyframes fadeSoft {
+  from { opacity: 0.35; transform: translate3d(0, 3px, 0); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes itemGlideIn {
+  from { opacity: 0; transform: translate3d(18px, 0, 0); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes spinAnim {
+  to { transform: rotate(360deg); }
+}
+
+/* Toque com onda de luz (Android & PC) */
+.ripple-host {
+  position: relative;
+  overflow: hidden;
+}
+
+.glass-ripple {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.34) 0%, rgba(0, 174, 255, 0.14) 55%, transparent 72%);
+  transform: scale(0);
+  opacity: 0.9;
+  pointer-events: none;
+  animation: rippleExpand 600ms var(--ease-out) forwards;
+}
+
+@keyframes rippleExpand {
+  to {
+    transform: scale(1.1);
+    opacity: 0;
+  }
+}
+
+.sheet-drag-zone {
+  touch-action: none;
+  flex-shrink: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+/* Scrollbar escura no PC */
 ::-webkit-scrollbar {
-  width: 9px;
-  height: 9px;
+  width: 10px;
+  height: 10px;
 }
 
 ::-webkit-scrollbar-track {
-  background: var(--nex-night);
+  background: var(--bg-canvas);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.14);
   border-radius: 99px;
-  border: 2px solid var(--nex-night);
+  border: 3px solid var(--bg-canvas);
 }
 
-/* Espaço extra no fim da página para a barra fixa do Android */
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 174, 255, 0.45);
+}
+
+/* Espaço no fim da página para a dock fixa do celular */
 @media (max-width: 959px) {
   body {
-    padding-bottom: calc(var(--mobile-nav-h) + env(safe-area-inset-bottom, 0px) + 12px);
+    padding-bottom: calc(var(--mobile-nav-h) + env(safe-area-inset-bottom, 0px) + 16px);
   }
 }

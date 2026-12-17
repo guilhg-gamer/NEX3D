@@ -644,7 +644,7 @@ export function App() {
                   COLEÇÃO AUTORAL NEX3D
                 </span>
                 <h2 className="section-heading" style={{ marginTop: 8 }}>
-                  Peças prontas para configurar em sua cor.
+                  Peças prontas para configurar <em>em sua cor.</em>
                 </h2>
               </div>
               <p className="section-subtitle">

@@ -40,6 +40,8 @@ const MARQUEE_ITEMS = [
   'ENVIE SEU .STL SOB MEDIDA',
 ];
 
+const revealDelay = (ms: number) => ({ '--reveal-delay': `${ms}ms` }) as React.CSSProperties;
+
 export function Hero({
   featuredProduct,
   peekProducts,
@@ -61,136 +63,120 @@ export function Hero({
 
   return (
     <>
-      {/* 1. ABERTURA DE IMPACTO — AZUL NEX + FADE SUAVE PARA O PRETO NOITE */}
-      <section id="topo" className="brand-hero">
-        <img
-          src="/assets/logo-icon-white.png"
-          alt=""
-          aria-hidden="true"
-          className="brand-hero__watermark"
-        />
+      {/* 1. ABERTURA — FOTO DE ESTÚDIO + VIDRO LÍQUIDO */}
+      <section id="topo" className="hero">
+        <div className="hero__media" aria-hidden="true">
+          <img
+            className="hero__img"
+            src="/images/hero-studio.webp"
+            alt=""
+            fetchPriority="high"
+            decoding="async"
+          />
+          <span className="hero__layers" />
+          <span className="hero__shade" />
+          <span className="hero__scan" />
+        </div>
 
-        <div className="container brand-hero__inner">
-          <div className="brand-hero__eyebrow liquid-glass-pill anim-hero-in" style={{ animationDelay: '40ms' }}>
-            <MapPin size={13} />
-            <span>SÃO LUÍS, MA · IMPRESSÃO 3D</span>
-          </div>
+        <div className="container hero__inner">
+          <div className="hero__copy">
+            <div className="hero__eyebrow liquid-glass-pill anim-hero-in" style={{ animationDelay: '60ms' }}>
+              <span className="hero__live-dot" aria-hidden="true" />
+              <MapPin size={13} />
+              <span>São Luís, MA · Impressão 3D</span>
+            </div>
 
-          <h1 className="brand-hero__title anim-hero-in" style={{ animationDelay: '120ms' }}>
-            Ideias que ganham <span className="brand-hero__title-accent">forma.</span>
-          </h1>
-          <p className="brand-hero__lead anim-hero-in" style={{ animationDelay: '180ms' }}>
-            Decoração, setup e presentes impressos em 3D na cor que você escolher —
-            produzidos e entregues aqui em São Luís.
-          </p>
+            <h1 className="hero__title anim-hero-in" style={{ animationDelay: '140ms' }}>
+              Ideias que ganham <em className="hero__title-accent">forma.</em>
+            </h1>
 
-          {/* Palco: card emblema oficial + vitrines flutuantes de produtos */}
-          <div className="hero-stage">
-            <a
-              href="#mais-vendidos"
-              className="emblem-card liquid-glass-card anim-hero-card"
-              aria-label="NEX3D — Ver os mais vendidos"
-              onClick={(e) => {
-                spawnGlassRipple(e);
-                hapticTap(10);
-              }}
-            >
-              <span className="emblem-card__stripe emblem-card__stripe--top" aria-hidden="true" />
-              <span className="emblem-card__stripe emblem-card__stripe--bottom" aria-hidden="true" />
+            <p className="hero__lead anim-hero-in" style={{ animationDelay: '220ms' }}>
+              Decoração, setup e presentes impressos em 3D na cor que você escolher — produzidos
+              camada por camada e entregues aqui em São Luís.
+            </p>
 
-              <div className="emblem-card__logo-stack">
-                <span className="emblem-print">
-                  <img
-                    src="/assets/logo-vertical-official.png"
-                    alt="Logo oficial NEX3D"
-                    className="emblem-card__official-logo"
-                  />
-                  <span className="emblem-print__nozzle" aria-hidden="true" />
-                </span>
-              </div>
-
-              <span className="emblem-card__caption">
-                IMPRESSO EM 3D · CAMADA POR CAMADA
-              </span>
-            </a>
-
-            {peekProducts.slice(0, 2).map((product, idx) => (
-              <button
-                key={product.id}
-                type="button"
-                className={`hero-peek hero-peek--${idx === 0 ? 'left' : 'right'}`}
+            <div className="hero__ctas anim-hero-in" style={{ animationDelay: '300ms' }}>
+              <a
+                href="#mais-vendidos"
+                className="hero-cta hero-cta--solid ripple-host"
                 onClick={(e) => {
                   spawnGlassRipple(e);
                   hapticTap(10);
-                  onSelectFeatured(product);
                 }}
-                aria-label={`Ver ${product.name}`}
               >
-                <span className="hero-peek__img">
-                  <img src={product.image} alt="" decoding="async" />
-                </span>
-                <span className="hero-peek__info">
-                  <span className="hero-peek__name">{product.name.split(' ').slice(-2).join(' ')}</span>
-                  <span className="hero-peek__price">{formatBRL(getPixPrice(product.price))}</span>
-                  <span className="hero-peek__pix">no Pix</span>
-                </span>
-              </button>
-            ))}
-          </div>
+                <Flame size={18} strokeWidth={2.2} />
+                <span>Ver os mais vendidos</span>
+                <ArrowRight size={17} className="hero-cta__arrow" />
+              </a>
+              <a
+                href="#sob-medida"
+                className="hero-cta hero-cta--glass liquid-glass ripple-host"
+                onClick={(e) => {
+                  spawnGlassRipple(e);
+                  hapticTap(8);
+                }}
+              >
+                <Wand2 size={18} strokeWidth={2.2} />
+                <span>Criar peça sob medida</span>
+              </a>
+            </div>
 
-          <div className="brand-hero__cta-wrap anim-hero-in" style={{ animationDelay: '300ms' }}>
-            <a
-              href="#mais-vendidos"
-              className="brand-hero__cta brand-hero__cta--solid ripple-host"
+            <ul className="hero-proof anim-hero-in" style={{ animationDelay: '380ms' }}>
+              <li>
+                <Star size={14} fill="#FFC24A" color="#FFC24A" />
+                <span>
+                  <strong>{ratingAverage.toFixed(1)}</strong> · {reviewTotal} avaliações
+                </span>
+              </li>
+              <li>
+                <QrCode size={14} />
+                <span>
+                  <strong>{Math.round(STORE_CONFIG.pixDiscountRate * 100)}% OFF</strong> no Pix
+                </span>
+              </li>
+              <li>
+                <Truck size={14} />
+                <span>
+                  Entrega na <strong>Ilha</strong>
+                </span>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        {/* Etiquetas de vidro flutuando sobre a cena */}
+        <div className="hero__peeks">
+          {peekProducts.slice(0, 2).map((product, idx) => (
+            <button
+              key={product.id}
+              type="button"
+              className={`hero-peek hero-peek--${idx === 0 ? 'a' : 'b'} liquid-glass`}
               onClick={(e) => {
                 spawnGlassRipple(e);
                 hapticTap(10);
+                onSelectFeatured(product);
               }}
+              aria-label={`Ver ${product.name}`}
             >
-              <Flame size={19} strokeWidth={2.2} />
-              <span>Ver os mais vendidos</span>
-              <ArrowRight size={17} />
-            </a>
-            <a
-              href="#sob-medida"
-              className="brand-hero__cta liquid-glass-btn ripple-host"
-              onClick={(e) => {
-                spawnGlassRipple(e);
-                hapticTap(8);
-              }}
-            >
-              <Wand2 size={18} strokeWidth={2.2} />
-              <span>Criar peça sob medida</span>
-            </a>
-          </div>
-
-          <ul className="hero-proof anim-hero-in" style={{ animationDelay: '380ms' }}>
-            <li>
-              <Star size={14} fill="#FBBF24" color="#FBBF24" />
-              <span>
-                <strong>{ratingAverage.toFixed(1)}</strong> · {reviewTotal} avaliações
+              <span className="hero-peek__img">
+                <img src={product.image} alt="" decoding="async" />
               </span>
-            </li>
-            <li>
-              <QrCode size={14} />
-              <span>
-                <strong>{Math.round(STORE_CONFIG.pixDiscountRate * 100)}% OFF</strong> no Pix
+              <span className="hero-peek__info">
+                <span className="hero-peek__name">{product.name.split(' ').slice(-2).join(' ')}</span>
+                <span className="hero-peek__price">{formatBRL(getPixPrice(product.price))}</span>
+                <span className="hero-peek__pix">no Pix</span>
               </span>
-            </li>
-            <li>
-              <Truck size={14} />
-              <span>
-                Entrega na <strong>Ilha</strong>
-              </span>
-            </li>
-          </ul>
+              <ArrowRight size={15} className="hero-peek__go" aria-hidden="true" />
+            </button>
+          ))}
         </div>
 
-        {/* Transição suave em degradê contínuo do Azul NEX3D para o Preto Noite (#0A0F1E) */}
-        <div className="hero-fade-to-dark" aria-hidden="true" />
+        <a href="#lancamento" className="hero__scroll-cue" aria-label="Rolar para a novidade da loja">
+          <span className="hero__scroll-line" aria-hidden="true" />
+        </a>
       </section>
 
-      {/* 2. SEÇÃO "NOVIDADE NA LOJA" — PALCO DARK NOITE + LIQUID GLASS */}
+      {/* 2. NOVIDADE NA LOJA — PEÇA EM DESTAQUE */}
       <section id="lancamento" className="launch-section">
         <div className="container launch-grid">
           <div className="launch-copy" data-reveal="">
@@ -202,6 +188,7 @@ export function Hero({
             <h2 className="launch-title">{featuredProduct.name}</h2>
 
             <div className="launch-pill">
+              <span className="launch-pill__dot" aria-hidden="true" />
               RECÉM-SAÍDA DA IMPRESSORA · {featuredProduct.layerHeight}
             </div>
 
@@ -213,12 +200,8 @@ export function Hero({
 
             <div className="launch-price-row">
               <span className="launch-price-prefix">POR</span>
-              <strong className="launch-price-val">
-                {formatBRL(featuredProduct.price)}
-              </strong>
-              <span className="launch-price-pix">
-                {formatBRL(pixPrice)} no Pix (5% OFF)
-              </span>
+              <strong className="launch-price-val">{formatBRL(featuredProduct.price)}</strong>
+              <span className="launch-price-pix">{formatBRL(pixPrice)} no Pix (5% OFF)</span>
             </div>
 
             <div className="launch-actions">
@@ -263,6 +246,7 @@ export function Hero({
           <div
             className="launch-media-card liquid-glass-card"
             data-reveal=""
+            style={revealDelay(90)}
             role="button"
             tabIndex={0}
             onClick={() => {
@@ -280,15 +264,16 @@ export function Hero({
             <img
               src="/images/launch-spotlight.webp"
               alt="Luminária Escultural AURA 01 acesa em estúdio escuro NEX3D"
-              fetchPriority="high"
+              loading="lazy"
+              decoding="async"
             />
             <div className="launch-media-card__shine" />
             <div className="launch-media-card__hud">
-              <span className="hud-chip liquid-glass-pill">
+              <span className="hud-chip">
                 <span className="hud-chip__dot" />
                 EM PRODUÇÃO · SÃO LUÍS, MA
               </span>
-              <span className="hud-chip liquid-glass-pill hud-chip--desktop">
+              <span className="hud-chip hud-chip--desktop">
                 <Layers size={13} />
                 LED 2700K INCLUSO
               </span>
@@ -297,12 +282,12 @@ export function Hero({
         </div>
       </section>
 
-      {/* 3. FAIXA CINÉTICA + TRUST STRIP LIQUID GLASS */}
+      {/* 3. FAIXA CINÉTICA + GARANTIAS */}
       <div className="marquee-strip" aria-hidden="true">
         <div className="marquee-strip__track">
           {[...MARQUEE_ITEMS, ...MARQUEE_ITEMS].map((item, idx) => (
             <span key={idx} className="marquee-strip__item">
-              <span className="marquee-strip__dot">◆</span>
+              <span className="marquee-strip__dot" />
               {item}
             </span>
           ))}
@@ -311,7 +296,7 @@ export function Hero({
 
       <div className="trust-strip">
         <div className="container trust-strip__grid">
-          <div className="trust-item liquid-glass-tile" data-reveal="" style={{ transitionDelay: '0ms' }}>
+          <div className="trust-item liquid-glass-tile" data-reveal="" style={revealDelay(0)}>
             <span className="trust-item__icon trust-item__icon--green">
               <QrCode size={19} />
             </span>
@@ -322,7 +307,7 @@ export function Hero({
               <div className="trust-item__desc">Desconto automático</div>
             </div>
           </div>
-          <div className="trust-item liquid-glass-tile" data-reveal="" style={{ transitionDelay: '70ms' }}>
+          <div className="trust-item liquid-glass-tile" data-reveal="" style={revealDelay(70)}>
             <span className="trust-item__icon">
               <CreditCard size={19} />
             </span>
@@ -331,7 +316,7 @@ export function Hero({
               <div className="trust-item__desc">Crédito ou débito</div>
             </div>
           </div>
-          <div className="trust-item liquid-glass-tile" data-reveal="" style={{ transitionDelay: '140ms' }}>
+          <div className="trust-item liquid-glass-tile" data-reveal="" style={revealDelay(140)}>
             <span className="trust-item__icon">
               <Truck size={19} />
             </span>
@@ -340,7 +325,7 @@ export function Hero({
               <div className="trust-item__desc">Motoboy ou retirada</div>
             </div>
           </div>
-          <div className="trust-item liquid-glass-tile" data-reveal="" style={{ transitionDelay: '210ms' }}>
+          <div className="trust-item liquid-glass-tile" data-reveal="" style={revealDelay(210)}>
             <span className="trust-item__icon">
               <Palette size={19} />
             </span>

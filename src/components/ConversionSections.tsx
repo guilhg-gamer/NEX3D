@@ -71,7 +71,7 @@ export function BestSellersRail({ products, onOpenProduct, onQuickAdd }: BestSel
               OS QUERIDINHOS DA LOJA
             </span>
             <h2 className="section-heading" style={{ marginTop: 8 }}>
-              Os mais pedidos da NEX3D.
+              Os mais pedidos <em>da NEX3D.</em>
             </h2>
           </div>
           <div className="rail-head-actions">
@@ -108,7 +108,7 @@ export function BestSellersRail({ products, onOpenProduct, onQuickAdd }: BestSel
             const discount = getDiscountPercent(product);
             const isAdded = addedId === product.id;
             return (
-              <article key={product.id} className="rail-card" data-reveal="" style={{ transitionDelay: `${Math.min(idx, 4) * 60}ms` }}>
+              <article key={product.id} className="rail-card" data-reveal="" style={{ '--reveal-delay': `${Math.min(idx, 4) * 60}ms` } as React.CSSProperties}>
                 <button
                   type="button"
                   className="rail-card__media"
@@ -188,7 +188,7 @@ export function CategoryTiles({ products, onSelectCategory }: CategoryTilesProps
             COMPRE POR AMBIENTE
           </span>
           <h2 className="section-heading" style={{ marginTop: 8 }}>
-            O que você quer transformar?
+            O que você quer <em>transformar?</em>
           </h2>
         </div>
 
@@ -201,7 +201,7 @@ export function CategoryTiles({ products, onSelectCategory }: CategoryTilesProps
                 type="button"
                 className="category-tile ripple-host"
                 data-reveal=""
-                style={{ transitionDelay: `${idx * 70}ms` }}
+                style={{ '--reveal-delay': `${idx * 70}ms` } as React.CSSProperties}
                 onClick={(e) => {
                   spawnGlassRipple(e);
                   hapticTap(10);
@@ -260,7 +260,7 @@ export function HowItWorks() {
             COMO FUNCIONA
           </span>
           <h2 className="section-heading" style={{ marginTop: 8 }}>
-            Da ideia à sua mão em 3 passos.
+            Da ideia à sua mão <em>em 3 passos.</em>
           </h2>
         </div>
 
@@ -272,7 +272,7 @@ export function HowItWorks() {
                 key={step.title}
                 className="step-card liquid-glass-tile"
                 data-reveal=""
-                style={{ transitionDelay: `${idx * 90}ms` }}
+                style={{ '--reveal-delay': `${idx * 90}ms` } as React.CSSProperties}
               >
                 <span className="step-card__num">{String(idx + 1).padStart(2, '0')}</span>
                 <span className="step-card__icon">
@@ -304,7 +304,7 @@ export function FinalCta({ mosaicImages }: FinalCtaProps) {
           <span className="final-cta-card__stripe final-cta-card__stripe--a" aria-hidden="true" />
           <span className="final-cta-card__stripe final-cta-card__stripe--b" aria-hidden="true" />
           <img
-            src="/assets/logo-icon-white.png"
+            src="/assets/brand/nex3d-mark-white.webp"
             alt=""
             aria-hidden="true"
             className="final-cta-card__watermark"
@@ -312,7 +312,7 @@ export function FinalCta({ mosaicImages }: FinalCtaProps) {
           <span className="final-cta-card__eyebrow">
             <Wand2 size={14} /> SOB MEDIDA
           </span>
-          <h2 className="final-cta-card__title">Tem uma ideia? A gente imprime.</h2>
+          <h2 className="final-cta-card__title">Tem uma ideia? <em>A gente imprime.</em></h2>
           <p className="final-cta-card__desc">
             Presente personalizado, peça de reposição, chaveiro da sua marca ou aquele objeto que só
             existe na sua cabeça. Mande o arquivo ou a ideia e receba o orçamento.
@@ -347,10 +347,10 @@ export function FinalCta({ mosaicImages }: FinalCtaProps) {
           rel="noopener noreferrer"
           className="insta-card liquid-glass-card"
           data-reveal=""
-          style={{ transitionDelay: '90ms' }}
+          style={{ '--reveal-delay': '90ms' } as React.CSSProperties}
         >
           <div className="insta-card__head">
-            <img src="/assets/site-icon-rounded.png" alt="" className="insta-card__avatar" />
+            <img src="/assets/brand/nex3d-tile.png" alt="" className="insta-card__avatar" />
             <div>
               <strong>{STORE_CONFIG.instagramHandle}</strong>
               <span>Bastidores da impressão e lançamentos</span>

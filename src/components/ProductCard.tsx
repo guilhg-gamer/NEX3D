@@ -39,7 +39,7 @@ export function ProductCard({
     <article
       className="product-card liquid-glass-card"
       data-reveal=""
-      style={{ transitionDelay: `${Math.min((index % 4) * 65, 220)}ms` }}
+      style={{ '--reveal-delay': `${Math.min((index % 4) * 65, 220)}ms` } as React.CSSProperties}
     >
       <div
         className="product-card__media"

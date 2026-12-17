@@ -35,7 +35,7 @@ export function ReviewsAndFaq() {
             <div>
               <span className="mono-eyebrow">AVALIAÇÕES VERIFICADAS · 4.9 / 5.0</span>
               <h2 className="section-heading" style={{ marginTop: 8 }}>
-                Quem recebe uma peça NEX3D nota na hora.
+                Quem recebe uma peça NEX3D <em>nota na hora.</em>
               </h2>
             </div>
             <p className="section-subtitle">
@@ -50,7 +50,7 @@ export function ReviewsAndFaq() {
                 key={rev.id}
                 className="review-card liquid-glass-card"
                 data-reveal=""
-                style={{ transitionDelay: `${idx * 80}ms` }}
+                style={{ '--reveal-delay': `${idx * 80}ms` } as React.CSSProperties}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div className="review-card__stars" aria-label="5 de 5 estrelas">
@@ -92,7 +92,7 @@ export function ReviewsAndFaq() {
         <div className="container">
           <div className="section-header" style={{ textAlign: 'center', alignItems: 'center' }}>
             <span className="mono-eyebrow">PERGUNTAS FREQUENTES</span>
-            <h2 className="section-heading">Tudo sobre nossa impressão 3D</h2>
+            <h2 className="section-heading">Tudo sobre nossa <em>impressão 3D</em></h2>
           </div>
 
           <div className="faq-list">
@@ -102,7 +102,7 @@ export function ReviewsAndFaq() {
                 <div
                   key={faq.id}
                   data-reveal=""
-                  style={{ transitionDelay: `${Math.min(idx * 55, 220)}ms` }}
+                  style={{ '--reveal-delay': `${Math.min(idx * 55, 220)}ms` } as React.CSSProperties}
                   className={`faq-item liquid-glass-card ${isOpen ? 'faq-item--open' : ''}`}
                 >
                   <button
@@ -482,9 +482,9 @@ export function Footer() {
         <div className="footer-grid">
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <img
-              src="/assets/logo-lockup-white.png"
+              src="/assets/brand/nex3d-lockup.webp"
               alt="NEX3D Logo Oficial"
-              style={{ height: 30, width: 'auto', objectFit: 'contain', alignSelf: 'flex-start' }}
+              style={{ height: 76, width: 'auto', objectFit: 'contain', alignSelf: 'flex-start' }}
             />
             <p style={{ fontSize: '0.86rem', color: 'var(--ink-secondary)', maxWidth: '34ch' }}>
               {STORE_CONFIG.description}

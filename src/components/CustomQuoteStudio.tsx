@@ -177,7 +177,7 @@ export function CustomQuoteStudio({ onAddCustomToCart }: CustomQuoteStudioProps)
               SUA IDEIA, IMPRESSA EM 3D · ORÇAMENTO NA HORA
             </span>
             <h2 className="section-heading" style={{ color: '#FFFFFF', marginTop: 10 }}>
-              O que vamos criar hoje?
+              O que vamos <em>criar hoje?</em>
             </h2>
           </div>
           <p className="section-subtitle section-subtitle--dark">
@@ -485,7 +485,7 @@ export function CustomQuoteStudio({ onAddCustomToCart }: CustomQuoteStudioProps)
           </div>
 
           {/* Card Resumo ao Vivo */}
-          <aside className="quote-summary liquid-glass-card" data-reveal="" style={{ transitionDelay: '90ms' }} aria-label="Resumo do orçamento 3D">
+          <aside className="quote-summary liquid-glass-card" data-reveal="" style={{ '--reveal-delay': '90ms' } as React.CSSProperties} aria-label="Resumo do orçamento 3D">
             <div className="quote-blueprint">
               <div>
                 <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.68rem', color: '#93C5FD' }}>

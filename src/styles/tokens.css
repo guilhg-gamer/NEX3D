@@ -1,106 +1,149 @@
+/* ==========================================================================
+   NEX3D — Design Tokens · Identidade "Luz em Camadas" (v2 · 2026)
+   Galeria escura + luz azul da marca + vidro líquido nas peças flutuantes.
+   Os nomes antigos foram mantidos para compatibilidade com conta/checkout.
+   ========================================================================== */
 :root {
-  /* Paleta Oficial — Manual de Identidade Visual NEX3D (Pág. 09 e 10) */
-  --nex-blue: #0066ff;        /* Azul Nex — Cor principal */
-  --nex-blue-hover: #1a78ff;
-  --nex-cyan: #00aeff;        /* Ciano Camada — Luz e destaque (7,7:1 sobre Noite) */
-  --nex-deep: #0117c8;        /* Azul Profundo — Sombra dos degradês */
-  --nex-navy: #00082e;        /* Marinho Dobra — Faces internas */
-  --nex-night: #0a0f1e;       /* Noite — Fundo escuro oficial */
-  --nex-ice: #f2f5fa;         /* Gelo — Contraste técnico / QR */
+  /* Marca (azuis oficiais da logo) */
+  --nex-blue: #0066ff;
+  --nex-blue-hover: #1f7bff;
+  --nex-cyan: #00aeff;
+  --nex-ice: #8fd8ff;
+  --nex-deep: #0117c8;
+  --nex-indigo: #4c45ff;
+  --nex-navy: #00082e;
+  --nex-night: #05070d;
+  --nex-warm: #ffb46b;
+  --nex-mint: #3ee08f;
 
-  --nex-blue-soft: rgba(0, 102, 255, 0.16);
-  --nex-cyan-soft: rgba(0, 174, 255, 0.14);
-  --nex-blue-ring: rgba(0, 174, 255, 0.34);
+  --nex-blue-soft: rgba(0, 102, 255, 0.14);
+  --nex-cyan-soft: rgba(0, 174, 255, 0.12);
+  --nex-blue-ring: rgba(0, 174, 255, 0.32);
 
-  /* Degradês Oficiais (sempre 135°, claro → escuro) */
-  --grad-camada: linear-gradient(135deg, #00aeff 0%, #0066ff 100%);
-  --grad-volume: linear-gradient(135deg, #0066ff 0%, #0117c8 100%);
+  /* Degradês */
+  --grad-camada: linear-gradient(135deg, #2cc4ff 0%, #0a7cff 50%, #0058f5 100%);
+  --grad-volume: linear-gradient(135deg, #0a6dff 0%, #0117c8 100%);
   --grad-profundidade: linear-gradient(135deg, #0117c8 0%, #00082e 100%);
+  --grad-aurora: linear-gradient(120deg, #9fe2ff 0%, #45b5ff 32%, #2f74ff 64%, #7a66ff 100%);
+  --grad-text: linear-gradient(100deg, #ffffff 0%, #d3efff 38%, #6ec9ff 100%);
+  --grad-button: linear-gradient(180deg, #3d97ff 0%, #0a6dff 52%, #0055ee 100%);
 
-  /* Superfícies Dark Mode Integral (Baseado em Noite #0A0F1E) */
-  --bg-canvas: #0a0f1e;
-  --bg-surface: #10172b;
-  --bg-surface-elevated: #151f38;
-  --bg-studio: #eaf0f7;
-  --bg-subtle: #16213b;
+  /* Superfícies */
+  --bg-canvas: #05070d;
+  --bg-deep: #030409;
+  --bg-surface: #0b0f1a;
+  --bg-surface-elevated: #111726;
+  --bg-subtle: #151c2d;
+  --bg-studio: #e9eef5;
+  --bg-obsidian: #04060b;
+  --bg-obsidian-2: #0a0e18;
+  --bg-obsidian-card: rgba(255, 255, 255, 0.035);
+  --bg-obsidian-card-hover: rgba(255, 255, 255, 0.06);
 
-  /* Superfícies Profundas */
-  --bg-obsidian: #070b17;
-  --bg-obsidian-2: #0d1426;
-  --bg-obsidian-card: rgba(255, 255, 255, 0.04);
-  --bg-obsidian-card-hover: rgba(255, 255, 255, 0.08);
-
-  /* Tipografia & Contraste WCAG (Branco sobre Noite 19,1:1) */
-  --ink-primary: #f8fafc;
-  --ink-secondary: #b4c2dc;
-  --ink-muted: #7f91b3;
-  --ink-on-dark: #f8fafc;
-  --ink-on-dark-muted: #9eb0cf;
+  /* Texto */
+  --ink-primary: #f4f7fc;
+  --ink-secondary: #a9b5ca;
+  --ink-muted: #707c94;
+  --ink-on-dark: #f4f7fc;
+  --ink-on-dark-muted: #95a3bb;
 
   /* Bordas */
-  --border-subtle: rgba(255, 255, 255, 0.09);
-  --border-strong: rgba(255, 255, 255, 0.17);
-  --border-accent: rgba(0, 174, 255, 0.28);
-  --border-dark: rgba(255, 255, 255, 0.1);
-  --border-dark-strong: rgba(255, 255, 255, 0.2);
+  --border-subtle: rgba(255, 255, 255, 0.07);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  --border-accent: rgba(0, 174, 255, 0.32);
+  --border-dark: rgba(255, 255, 255, 0.08);
+  --border-dark-strong: rgba(255, 255, 255, 0.16);
 
-  /* Semânticas (Alta legibilidade em fundo escuro) */
-  --success: #22c55e;
-  --success-soft: rgba(34, 197, 94, 0.14);
-  --warning: #f59e0b;
-  --danger: #ef4444;
+  /* Semânticas */
+  --success: #3ee08f;
+  --success-soft: rgba(62, 224, 143, 0.12);
+  --warning: #ffb547;
+  --danger: #ff5a5f;
+  --star: #ffc24a;
 
-  /* Tipografia Oficial do Manual (Pág. 11: Montserrat + Inter) */
-  --font-display: 'Montserrat', Arial, sans-serif;
-  --font-sans: 'Inter', 'Roboto', Arial, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  /* Tipografia */
+  --font-display: 'Manrope', 'Inter', system-ui, sans-serif;
+  --font-accent: 'Instrument Serif', 'Times New Roman', Georgia, serif;
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* Raios */
-  --radius-xs: 6px;
-  --radius-sm: 10px;
+  --radius-xs: 8px;
+  --radius-sm: 12px;
   --radius-md: 16px;
   --radius-lg: 22px;
-  --radius-xl: 28px;
+  --radius-xl: 30px;
   --radius-pill: 9999px;
 
-  /* Sombras & Óptica Liquid Glass */
+  /* Liquid Glass — vidro real (blur) só em peças flutuantes */
   --glass-bg: linear-gradient(
-    155deg,
-    rgba(255, 255, 255, 0.095) 0%,
-    rgba(16, 26, 52, 0.56) 44%,
-    rgba(10, 15, 30, 0.78) 100%
-  );
+      160deg,
+      rgba(255, 255, 255, 0.075) 0%,
+      rgba(255, 255, 255, 0.025) 40%,
+      rgba(255, 255, 255, 0.012) 100%
+    ),
+    rgba(12, 17, 29, 0.6);
   --glass-bg-strong: linear-gradient(
-    155deg,
-    rgba(255, 255, 255, 0.13) 0%,
-    rgba(15, 24, 48, 0.74) 46%,
-    rgba(8, 13, 27, 0.9) 100%
-  );
+      160deg,
+      rgba(255, 255, 255, 0.1) 0%,
+      rgba(255, 255, 255, 0.03) 42%,
+      rgba(255, 255, 255, 0.015) 100%
+    ),
+    rgba(10, 14, 25, 0.66);
   --glass-bg-pill: linear-gradient(
-    150deg,
-    rgba(255, 255, 255, 0.14) 0%,
-    rgba(14, 24, 48, 0.55) 100%
-  );
-  --glass-blur: blur(24px) saturate(185%);
-  --glass-blur-heavy: blur(32px) saturate(200%);
+      180deg,
+      rgba(255, 255, 255, 0.11) 0%,
+      rgba(255, 255, 255, 0.04) 100%
+    ),
+    rgba(12, 17, 29, 0.5);
+  --glass-blur: blur(18px) saturate(170%);
+  --glass-blur-heavy: blur(26px) saturate(180%);
   --glass-rim:
-    inset 0 1px 0 rgba(255, 255, 255, 0.26),
-    inset 0 -1px 0 rgba(0, 174, 255, 0.14),
-    inset 1px 0 0 rgba(255, 255, 255, 0.08);
-  --glass-border: rgba(255, 255, 255, 0.16);
-  --glass-border-hover: rgba(0, 174, 255, 0.48);
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.025);
+  --glass-border: rgba(255, 255, 255, 0.1);
+  --glass-border-hover: rgba(120, 200, 255, 0.42);
+  --glass-edge: linear-gradient(
+    150deg,
+    rgba(255, 255, 255, 0.46) 0%,
+    rgba(255, 255, 255, 0.1) 24%,
+    rgba(255, 255, 255, 0.03) 52%,
+    rgba(255, 255, 255, 0.05) 78%,
+    rgba(130, 205, 255, 0.3) 100%
+  );
+  --glass-edge-hover: linear-gradient(
+    150deg,
+    rgba(255, 255, 255, 0.6) 0%,
+    rgba(150, 215, 255, 0.32) 30%,
+    rgba(255, 255, 255, 0.05) 55%,
+    rgba(0, 174, 255, 0.55) 100%
+  );
 
-  --shadow-xs: 0 4px 12px rgba(0, 0, 0, 0.26);
-  --shadow-sm: 0 10px 28px rgba(0, 0, 0, 0.36);
-  --shadow-md: 0 18px 46px rgba(0, 0, 0, 0.48);
-  --shadow-lg: 0 30px 76px rgba(0, 0, 0, 0.65);
-  --shadow-blue: 0 10px 30px rgba(0, 102, 255, 0.36);
+  /* Sombras */
+  --shadow-xs: 0 2px 8px rgba(0, 0, 0, 0.3);
+  --shadow-sm: 0 1px 1px rgba(0, 0, 0, 0.25), 0 12px 30px -12px rgba(0, 0, 0, 0.65);
+  --shadow-md: 0 2px 4px rgba(0, 0, 0, 0.25), 0 26px 50px -18px rgba(0, 0, 0, 0.75);
+  --shadow-lg: 0 4px 10px rgba(0, 0, 0, 0.3), 0 44px 90px -28px rgba(0, 0, 0, 0.85);
+  --shadow-blue: 0 12px 30px -10px rgba(0, 102, 255, 0.75);
+  --glow-blue: 0 0 46px rgba(0, 120, 255, 0.32);
 
-  /* Layout & Curvas de Animação Silky */
+  /* Layout & Movimento */
   --container-max: 1280px;
   --header-h: 72px;
-  --mobile-nav-h: 66px;
+  --mobile-nav-h: 64px;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-spring: cubic-bezier(0.34, 1.38, 0.64, 1);
+  --ease-glide: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
   --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Celular/touch: sombras mais leves (menos custo de pintura na rolagem) */
+@media (max-width: 960px), (hover: none) and (pointer: coarse) {
+  :root {
+    --shadow-sm: 0 8px 20px -10px rgba(0, 0, 0, 0.6);
+    --shadow-md: 0 14px 30px -14px rgba(0, 0, 0, 0.7);
+    --shadow-lg: 0 22px 44px -18px rgba(0, 0, 0, 0.8);
+    --glass-blur: blur(14px) saturate(160%);
+    --glass-blur-heavy: blur(18px) saturate(165%);
+  }
 }

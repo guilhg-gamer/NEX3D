@@ -26,7 +26,7 @@ export function MaterialsAndLab() {
               ENGENHARIA & QUALIDADE NEX3D
             </span>
             <h2 className="section-heading" style={{ color: '#FFFFFF' }}>
-              Não parece plástico. Parece produto de galeria.
+              Não parece plástico. <em>Parece produto de galeria.</em>
             </h2>
             <p className="section-subtitle section-subtitle--dark">
               Cada objeto passa por perfil exclusivo de aceleração, secagem ativa de filamento e
@@ -51,7 +51,7 @@ export function MaterialsAndLab() {
           <div>
             <span className="mono-eyebrow">ENGENHARIA DE MATERIAIS</span>
             <h3 className="section-heading" style={{ marginTop: 8 }}>
-              Compare nossos materiais de produção
+              Compare nossos <em>materiais</em> de produção
             </h3>
           </div>
           <p className="section-subtitle">
@@ -66,7 +66,7 @@ export function MaterialsAndLab() {
               key={mat.id}
               className="material-card liquid-glass-card"
               data-reveal=""
-              style={{ transitionDelay: `${idx * 85}ms` }}
+              style={{ '--reveal-delay': `${idx * 85}ms` } as React.CSSProperties}
             >
               <div className="material-card__head">
                 <span className="material-card__code">{mat.code}</span>

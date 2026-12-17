@@ -166,13 +166,13 @@ export function PaymentSuccessPage({
             aria-label="NEX3D — Página inicial"
           >
             <img
-              src="/assets/site-icon-rounded.png"
+              src="/assets/brand/nex3d-tile.png"
               alt=""
               aria-hidden="true"
               className="floating-brand__rounded-icon"
             />
             <img
-              src="/assets/logo-wordmark-white.png"
+              src="/assets/brand/nex3d-wordmark.webp"
               alt="NEX3D"
               className="floating-brand__wordmark-img"
             />
