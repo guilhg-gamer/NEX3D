@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowRight,
@@ -19,10 +19,10 @@ import { STORE_CONFIG } from '../data/storeConfig';
 import { hapticTap, spawnGlassRipple } from '../hooks/useAndroidUX';
 import type { FilamentColor, Product } from '../types';
 import { formatBRL, getPixPrice } from '../utils/format';
+import { HeroArt } from './HeroArt';
 
 interface HeroProps {
   featuredProduct: Product;
-  peekProducts: Product[];
   ratingAverage: number;
   reviewTotal: number;
   onSelectFeatured: (product: Product) => void;
@@ -44,7 +44,6 @@ const revealDelay = (ms: number) => ({ '--reveal-delay': `${ms}ms` }) as React.C
 
 export function Hero({
   featuredProduct,
-  peekProducts,
   ratingAverage,
   reviewTotal,
   onSelectFeatured,
@@ -52,6 +51,25 @@ export function Hero({
 }: HeroProps) {
   const [justAdded, setJustAdded] = useState(false);
   const pixPrice = getPixPrice(featuredProduct.price);
+  const marqueeRef = useRef<HTMLDivElement>(null);
+
+  // Faixa cinética só anda quando está na tela (CSS pausa sem data-inview)
+  useEffect(() => {
+    const el = marqueeRef.current;
+    if (!el) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      el.dataset.inview = 'true';
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        el.dataset.inview = entries[entries.length - 1].isIntersecting ? 'true' : 'false';
+      },
+      { rootMargin: '80px 0px' }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
   function handleLaunchAdd(e: React.MouseEvent<HTMLButtonElement>) {
     spawnGlassRipple(e);
@@ -63,19 +81,10 @@ export function Hero({
 
   return (
     <>
-      {/* 1. ABERTURA — FOTO DE ESTÚDIO + VIDRO LÍQUIDO */}
+      {/* 1. ABERTURA — ESCULTURA DE LUZ IMPRESSA CAMADA POR CAMADA */}
       <section id="topo" className="hero">
         <div className="hero__media" aria-hidden="true">
-          <img
-            className="hero__img"
-            src="/images/hero-studio.webp"
-            alt=""
-            fetchPriority="high"
-            decoding="async"
-          />
-          <span className="hero__layers" />
-          <span className="hero__shade" />
-          <span className="hero__scan" />
+          <HeroArt />
         </div>
 
         <div className="container hero__inner">
@@ -142,33 +151,6 @@ export function Hero({
               </li>
             </ul>
           </div>
-        </div>
-
-        {/* Etiquetas de vidro flutuando sobre a cena */}
-        <div className="hero__peeks">
-          {peekProducts.slice(0, 2).map((product, idx) => (
-            <button
-              key={product.id}
-              type="button"
-              className={`hero-peek hero-peek--${idx === 0 ? 'a' : 'b'} liquid-glass`}
-              onClick={(e) => {
-                spawnGlassRipple(e);
-                hapticTap(10);
-                onSelectFeatured(product);
-              }}
-              aria-label={`Ver ${product.name}`}
-            >
-              <span className="hero-peek__img">
-                <img src={product.image} alt="" decoding="async" />
-              </span>
-              <span className="hero-peek__info">
-                <span className="hero-peek__name">{product.name.split(' ').slice(-2).join(' ')}</span>
-                <span className="hero-peek__price">{formatBRL(getPixPrice(product.price))}</span>
-                <span className="hero-peek__pix">no Pix</span>
-              </span>
-              <ArrowRight size={15} className="hero-peek__go" aria-hidden="true" />
-            </button>
-          ))}
         </div>
 
         <a href="#lancamento" className="hero__scroll-cue" aria-label="Rolar para a novidade da loja">
@@ -283,7 +265,7 @@ export function Hero({
       </section>
 
       {/* 3. FAIXA CINÉTICA + GARANTIAS */}
-      <div className="marquee-strip" aria-hidden="true">
+      <div className="marquee-strip" aria-hidden="true" ref={marqueeRef}>
         <div className="marquee-strip__track">
           {[...MARQUEE_ITEMS, ...MARQUEE_ITEMS].map((item, idx) => (
             <span key={idx} className="marquee-strip__item">

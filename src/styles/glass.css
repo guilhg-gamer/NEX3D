@@ -180,12 +180,15 @@ main,
       rgba(9, 12, 21, 0.97);
   }
 
+  /* Header, dock e toast ficam fixos sobre a página: com blur, o celular
+     refazia o desfoque a cada quadro da rolagem (principal causa de engasgo
+     no Android e de aquecimento no iPhone). Vidro óptico denso no lugar. */
   .liquid-glass {
-    -webkit-backdrop-filter: blur(16px) saturate(170%);
-    backdrop-filter: blur(16px) saturate(170%);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
     background:
-      linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.02) 100%),
-      rgba(8, 11, 20, 0.66);
+      linear-gradient(180deg, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.02) 100%),
+      rgba(9, 12, 22, 0.965);
   }
 }
 

@@ -91,6 +91,15 @@
   border-bottom: 1px solid var(--border-subtle);
 }
 
+/* Celular: barra fixa sem blur (rolagem lisa), fundo quase opaco */
+@media (max-width: 767px), (hover: none) and (pointer: coarse) {
+  .account-page__topbar {
+    background: rgba(10, 15, 30, 0.95);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
 .account-page__topbar-inner {
   display: flex;
   align-items: center;

@@ -385,22 +385,83 @@ export function WishlistModal({
 }
 
 /* -------------------- Dock Flutuante Liquid Glass para Android -------------------- */
+type MobileTab = 'inicio' | 'loja' | 'sob-medida';
+
 export function MobileBottomNav({
-  activeTab,
+  spyEnabled,
+  spyKey,
   cartCount,
   user,
   onNavigate,
   onOpenCart,
   onOpenAuth,
 }: {
-  activeTab: 'inicio' | 'loja' | 'sob-medida';
+  /** liga o destaque automático da aba conforme a rolagem (só na home) */
+  spyEnabled: boolean;
+  /** muda quando o conteúdo da home muda de altura (filtros), para medir de novo */
+  spyKey: string;
   cartCount: number;
   user: UserProfile | null;
-  onNavigate: (tab: 'inicio' | 'loja' | 'sob-medida', anchor: string) => void;
+  onNavigate: (anchor: string) => void;
   onOpenCart: () => void;
   onOpenAuth: () => void;
 }) {
   const cartPulsing = usePulseOnChange(cartCount);
+  // O estado da aba mora aqui dentro: ao rolar, só o dock redesenha
+  // (antes era estado do App e a página inteira re-renderizava no meio da rolagem).
+  const [activeTab, setActiveTab] = useState<MobileTab>('inicio');
+
+  // Destaque automático da aba ativa (rAF + posições em cache)
+  useEffect(() => {
+    if (!spyEnabled) return;
+    if (typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 960px)').matches) {
+      return;
+    }
+    let catalogTop = Infinity;
+    let customTop = Infinity;
+    let ticking = false;
+
+    const measure = () => {
+      const catalogEl = document.getElementById('catalogo');
+      const customEl = document.getElementById('sob-medida');
+      catalogTop = catalogEl ? catalogEl.offsetTop : Infinity;
+      customTop = customEl ? customEl.offsetTop : Infinity;
+    };
+
+    const update = () => {
+      const y = window.scrollY + 260;
+      const next: MobileTab = y >= customTop ? 'sob-medida' : y >= catalogTop ? 'loja' : 'inicio';
+      setActiveTab((prev) => (prev === next ? prev : next));
+      ticking = false;
+    };
+
+    const onScroll = () => {
+      if (!ticking) {
+        ticking = true;
+        requestAnimationFrame(update);
+      }
+    };
+
+    const onResize = () => {
+      measure();
+      onScroll();
+    };
+
+    measure();
+    const initTimer = window.setTimeout(onResize, 350);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onResize, { passive: true });
+    return () => {
+      window.clearTimeout(initTimer);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [spyEnabled, spyKey]);
+
+  function go(tab: MobileTab, anchor: string) {
+    setActiveTab(tab);
+    onNavigate(anchor);
+  }
 
   return (
     <nav className="mobile-bottom-nav liquid-glass" aria-label="Navegação rápida mobile">
@@ -410,7 +471,7 @@ export function MobileBottomNav({
         onClick={(e) => {
           spawnGlassRipple(e);
           hapticTap(8);
-          onNavigate('inicio', '#topo');
+          go('inicio', '#topo');
         }}
       >
         <Home size={20} />
@@ -423,7 +484,7 @@ export function MobileBottomNav({
         onClick={(e) => {
           spawnGlassRipple(e);
           hapticTap(8);
-          onNavigate('loja', '#catalogo');
+          go('loja', '#catalogo');
         }}
       >
         <Grid size={20} />
@@ -436,7 +497,7 @@ export function MobileBottomNav({
         onClick={(e) => {
           spawnGlassRipple(e);
           hapticTap(8);
-          onNavigate('sob-medida', '#sob-medida');
+          go('sob-medida', '#sob-medida');
         }}
       >
         <Box size={20} />

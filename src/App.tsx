@@ -127,7 +127,6 @@ export function App() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [wishlistOpen, setWishlistOpen] = useState(false);
 
-  const [mobileTab, setMobileTab] = useState<'inicio' | 'loja' | 'sob-medida'>('inicio');
   const [toast, setToast] = useState<string | null>(null);
   const [toastText, setToastText] = useState<string>('');
   const toastPresence = useAnimatedPresence(Boolean(toast), 320);
@@ -214,53 +213,7 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  // Destaque automático da aba ativa no Android Bottom Nav (throttled via rAF e offsets em cache)
-  useEffect(() => {
-    if (route !== '/') return;
-    if (typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 960px)').matches) {
-      return;
-    }
-    let catalogTop = Infinity;
-    let customTop = Infinity;
-    let ticking = false;
-
-    const measure = () => {
-      const catalogEl = document.getElementById('catalogo');
-      const customEl = document.getElementById('sob-medida');
-      catalogTop = catalogEl ? catalogEl.offsetTop : Infinity;
-      customTop = customEl ? customEl.offsetTop : Infinity;
-    };
-
-    const update = () => {
-      const y = window.scrollY + 260;
-      const next: 'inicio' | 'loja' | 'sob-medida' =
-        y >= customTop ? 'sob-medida' : y >= catalogTop ? 'loja' : 'inicio';
-      setMobileTab((prev) => (prev === next ? prev : next));
-      ticking = false;
-    };
-
-    const onScroll = () => {
-      if (!ticking) {
-        ticking = true;
-        requestAnimationFrame(update);
-      }
-    };
-
-    const onResize = () => {
-      measure();
-      onScroll();
-    };
-
-    measure();
-    const initTimer = window.setTimeout(onResize, 350);
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onResize, { passive: true });
-    return () => {
-      window.clearTimeout(initTimer);
-      window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onResize);
-    };
-  }, [route, category, materialFilter]);
+  // (o destaque automático da aba do dock agora mora dentro do MobileBottomNav)
 
   const notify = useCallback((msg: string) => {
     setToastText(msg);
@@ -294,16 +247,9 @@ export function App() {
     [wishlist]
   );
 
-  // Dados de vitrine para o Hero e o trilho de mais pedidos
+  // Dados de vitrine para o trilho de mais pedidos
   const bestSellers = useMemo(
     () => [...PRODUCTS].sort((a, b) => a.featuredRank - b.featuredRank).slice(0, 6),
-    []
-  );
-  const heroPeekProducts = useMemo(
-    () =>
-      ['nex-dock-modular', 'monolith-8k-bust']
-        .map((id) => PRODUCTS.find((p) => p.id === id))
-        .filter((p): p is Product => Boolean(p)),
     []
   );
   const reviewTotal = useMemo(() => PRODUCTS.reduce((acc, p) => acc + p.reviewCount, 0), []);
@@ -483,8 +429,7 @@ export function App() {
     }
   }, [route, authChecked, user, setPostAuthCheckoutFlag]);
 
-  function handleMobileNav(tab: 'inicio' | 'loja' | 'sob-medida', anchor: string) {
-    setMobileTab(tab);
+  function handleMobileNav(anchor: string) {
     const el = document.querySelector(anchor);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth' });
@@ -619,7 +564,6 @@ export function App() {
       <main>
         <Hero
           featuredProduct={PRODUCTS[0]}
-          peekProducts={heroPeekProducts}
           ratingAverage={ratingAverage}
           reviewTotal={reviewTotal}
           onSelectFeatured={(p) => setActiveProduct({ product: p, color: p.colors[0] })}
@@ -784,7 +728,8 @@ export function App() {
 
       {/* Navegação Inferior Nativa Android */}
       <MobileBottomNav
-        activeTab={mobileTab}
+        spyEnabled={route === '/'}
+        spyKey={`${route}-${category}-${materialFilter}`}
         cartCount={cartCount}
         user={user}
         onNavigate={handleMobileNav}

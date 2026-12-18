@@ -6,14 +6,17 @@
    Hero cinematográfico
    -------------------------------------------------------------------------- */
 .hero {
-  --hero-media-h: min(118vw, 600px);
+  /* Celular/tablet: a arte começa logo abaixo do header flutuante e o texto
+     sobe um pouco por cima do fim dela. */
+  --hero-art-top: calc(max(12px, env(safe-area-inset-top, 12px)) + 60px);
+  --hero-media-h: min(100vw, 470px);
   position: relative;
   isolation: isolate;
   overflow: hidden;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  padding: calc(var(--hero-media-h) - 64px) 0 clamp(30px, 6vw, 52px);
+  padding: calc(var(--hero-art-top) + var(--hero-media-h) - 44px) 0 clamp(30px, 6vw, 52px);
 }
 
 .hero::before {
@@ -27,85 +30,54 @@
   pointer-events: none;
 }
 
+/* Palco da escultura de luz (canvas). contain: strict isola o redesenho
+   de cada quadro do resto da página. */
 .hero__media {
   position: absolute;
-  top: 0;
+  top: var(--hero-art-top);
   left: 0;
   right: 0;
   height: var(--hero-media-h);
   z-index: -1;
-  overflow: hidden;
+  contain: strict;
   pointer-events: none;
 }
 
-.hero__img {
+.hero-art {
+  display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  object-position: 57% 42%;
-  transform-origin: 62% 48%;
-  animation: heroImageIn 1800ms var(--ease-glide) backwards;
+  pointer-events: auto;
+  /* rolar a página segue nativo; arrastar para o lado gira a escultura */
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  animation: heroArtIn 1200ms var(--ease-out) backwards;
 }
 
-@keyframes heroImageIn {
+@media (hover: hover) and (pointer: fine) {
+  .hero-art {
+    cursor: grab;
+  }
+  .hero-art:active {
+    cursor: grabbing;
+  }
+}
+
+@keyframes heroArtIn {
   from {
     opacity: 0;
-    transform: scale(1.08);
   }
   to {
     opacity: 1;
-    transform: none;
   }
 }
 
-/* Linhas de camada (assinatura da impressão 3D) */
-.hero__layers {
-  position: absolute;
-  inset: 0;
-  background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.03) 0 1px, transparent 1px 5px);
-  -webkit-mask-image: radial-gradient(60% 55% at 58% 48%, #000 25%, transparent 80%);
-  mask-image: radial-gradient(60% 55% at 58% 48%, #000 25%, transparent 80%);
-}
-
-.hero__shade {
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(180deg, rgba(5, 7, 13, 0.62) 0%, rgba(5, 7, 13, 0) 24%),
-    linear-gradient(180deg, rgba(5, 7, 13, 0) 52%, rgba(5, 7, 13, 0.82) 84%, var(--bg-canvas) 100%);
-}
-
-/* Passada de luz do bico da impressora (uma única vez ao abrir) */
-.hero__scan {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  background:
-    linear-gradient(0deg, rgba(170, 228, 255, 0.9) 0, rgba(170, 228, 255, 0.9) 1.5px, transparent 1.5px),
-    linear-gradient(0deg, rgba(0, 174, 255, 0.2) 0%, rgba(0, 174, 255, 0) 16%);
-  animation: heroScan 2600ms var(--ease-smooth) 450ms 1 backwards;
-}
-
-@keyframes heroScan {
-  0% {
-    opacity: 0;
-    transform: translate3d(0, 0, 0);
-  }
-  10% {
-    opacity: 1;
-  }
-  80% {
-    opacity: 0.85;
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(0, -100%, 0);
-  }
-}
-
+/* O bloco de texto não pode roubar o arraste da arte no PC */
 .hero__inner {
   position: relative;
   z-index: 1;
+  pointer-events: none;
 }
 
 .hero__copy {
@@ -113,6 +85,7 @@
   flex-direction: column;
   align-items: flex-start;
   max-width: 640px;
+  pointer-events: auto;
 }
 
 .hero__eyebrow {
@@ -283,99 +256,6 @@
   font-weight: 700;
 }
 
-/* Etiquetas flutuantes de produto */
-.hero__peeks {
-  position: absolute;
-  z-index: 2;
-  top: calc(max(12px, env(safe-area-inset-top, 12px)) + 72px);
-  left: 12px;
-  right: 12px;
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  pointer-events: none;
-}
-
-.hero-peek {
-  pointer-events: auto;
-  max-width: calc(50% - 5px);
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 6px 10px 6px 6px;
-  border-radius: 16px;
-  text-align: left;
-  color: #ffffff;
-  animation: heroFadeUp 800ms var(--ease-glide) 520ms backwards;
-  transition:
-    transform 320ms var(--ease-out),
-    box-shadow 320ms var(--ease-smooth);
-}
-
-.hero-peek--b {
-  animation-delay: 640ms;
-}
-
-.hero-peek:active {
-  transform: scale(0.96);
-}
-
-.hero-peek__img {
-  width: 42px;
-  height: 42px;
-  flex-shrink: 0;
-  border-radius: 11px;
-  overflow: hidden;
-  background: var(--bg-studio);
-}
-
-.hero-peek__img img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.hero-peek__info {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.hero-peek__name {
-  font-family: var(--font-display);
-  font-size: 0.68rem;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.hero-peek__price {
-  font-family: var(--font-brand);
-  font-size: 0.74rem;
-  font-weight: 800;
-  color: var(--success);
-  line-height: 1.15;
-}
-
-.hero-peek__pix {
-  font-family: var(--font-mono);
-  font-size: 0.56rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ink-secondary);
-}
-
-.hero-peek__go {
-  display: none;
-  flex-shrink: 0;
-  color: var(--nex-ice);
-  transition: transform 260ms var(--ease-out);
-}
-
 .hero__scroll-cue {
   display: none;
 }
@@ -383,18 +263,11 @@
 /* Tablet */
 @media (min-width: 600px) and (max-width: 1023px) {
   .hero {
-    --hero-media-h: min(86vw, 640px);
-  }
-  .hero__peeks {
-    left: 24px;
-    right: 24px;
-  }
-  .hero-peek {
-    max-width: 260px;
+    --hero-media-h: min(78vw, 600px);
   }
 }
 
-/* PC: foto ocupa a direita e funde no escuro; texto à esquerda */
+/* PC: a escultura ocupa a direita, em altura cheia; texto à esquerda */
 @media (min-width: 1024px) {
   .hero {
     min-height: min(100vh, 940px);
@@ -407,66 +280,8 @@
     bottom: 0;
     left: auto;
     right: 0;
-    width: 74%;
+    width: 60%;
     height: auto;
-    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 28%);
-    mask-image: linear-gradient(90deg, transparent 0%, #000 28%);
-  }
-
-  .hero__img {
-    object-position: 55% 50%;
-  }
-
-  .hero__shade {
-    background:
-      linear-gradient(180deg, rgba(5, 7, 13, 0.55) 0%, rgba(5, 7, 13, 0) 20%),
-      linear-gradient(180deg, rgba(5, 7, 13, 0) 66%, rgba(5, 7, 13, 0.7) 88%, var(--bg-canvas) 100%);
-  }
-
-  .hero__peeks {
-    inset: 0;
-  }
-
-  .hero-peek {
-    position: absolute;
-    max-width: none;
-    gap: 12px;
-    padding: 8px 16px 8px 8px;
-    border-radius: 20px;
-  }
-
-  .hero-peek__img {
-    width: 56px;
-    height: 56px;
-    border-radius: 13px;
-  }
-
-  .hero-peek__name {
-    font-size: 0.74rem;
-  }
-
-  .hero-peek__price {
-    font-size: 0.86rem;
-  }
-
-  .hero-peek__go {
-    display: block;
-  }
-
-  .hero-peek--a {
-    top: 22%;
-    right: 5%;
-    animation:
-      heroFadeUp 900ms var(--ease-glide) 560ms backwards,
-      peekFloat 8s ease-in-out 1.6s infinite;
-  }
-
-  .hero-peek--b {
-    bottom: 9%;
-    right: 23%;
-    animation:
-      heroFadeUp 900ms var(--ease-glide) 700ms backwards,
-      peekFloat 9s ease-in-out 2.2s infinite reverse;
   }
 
   .hero__scroll-cue {
@@ -493,27 +308,6 @@
     border-radius: 2px;
     background: var(--nex-ice);
     animation: scrollCue 2.2s var(--ease-smooth) infinite;
-  }
-}
-
-@media (hover: hover) and (min-width: 1024px) {
-  .hero-peek:hover {
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.2),
-      0 24px 48px -18px rgba(0, 102, 255, 0.7);
-  }
-  .hero-peek:hover .hero-peek__go {
-    transform: translateX(3px);
-  }
-}
-
-@keyframes peekFloat {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0);
-  }
-  50% {
-    transform: translate3d(0, -9px, 0);
   }
 }
 
@@ -678,6 +472,15 @@
   animation: livePulse 2.4s ease-in-out infinite;
 }
 
+/* Toque: os pontos "ao vivo" pulsam 3 vezes e param (nada de animação eterna
+   mantendo o processador acordado enquanto a pessoa lê) */
+@media (hover: none) {
+  .hero__live-dot,
+  .launch-pill__dot {
+    animation-iteration-count: 3;
+  }
+}
+
 .launch-desc {
   font-size: clamp(0.98rem, 1.3vw, 1.06rem);
   color: var(--ink-secondary);
@@ -771,9 +574,15 @@
   width: 60%;
   z-index: -1;
   background: linear-gradient(100deg, transparent 0%, rgba(255, 255, 255, 0.34) 50%, transparent 100%);
-  transform: translate3d(-130%, 0, 0) skewX(-18deg);
+  transform: translateX(-130%) skewX(-18deg);
   transition: transform 700ms var(--ease-out);
   pointer-events: none;
+}
+
+@media (hover: none) {
+  .launch-cta-primary::after {
+    display: none;
+  }
 }
 
 .launch-cta-primary:active {
@@ -786,7 +595,7 @@
     transform: translateY(-2px);
   }
   .launch-cta-primary:hover::after {
-    transform: translate3d(260%, 0, 0) skewX(-18deg);
+    transform: translateX(260%) skewX(-18deg);
   }
 }
 
@@ -845,6 +654,11 @@
   width: max-content;
   gap: 36px;
   animation: nexMarquee 46s linear infinite;
+}
+
+/* Faixa fora da tela = parada (o Hero marca data-inview via IntersectionObserver) */
+.marquee-strip:not([data-inview='true']) .marquee-strip__track {
+  animation-play-state: paused;
 }
 
 .marquee-strip__item {

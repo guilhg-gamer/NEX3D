@@ -402,10 +402,17 @@ export function WelcomeCoupon({ enabled, onNotify }: WelcomeCouponProps) {
       setOpen(true);
       cleanup();
     };
+    // Altura da página medida no máximo 1x por segundo: ler scrollHeight a cada
+    // evento de rolagem forçava o navegador a recalcular o layout no meio do gesto.
+    let scrollable = 1;
+    let measuredAt = -Infinity;
     const onScroll = () => {
-      const doc = document.documentElement;
-      const ratio = window.scrollY / Math.max(1, doc.scrollHeight - window.innerHeight);
-      if (ratio > 0.22) show();
+      const now = performance.now();
+      if (now - measuredAt > 1000) {
+        scrollable = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+        measuredAt = now;
+      }
+      if (window.scrollY / scrollable > 0.22) show();
     };
     const timer = window.setTimeout(show, 14000);
     window.addEventListener('scroll', onScroll, { passive: true });

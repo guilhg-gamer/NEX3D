@@ -3,6 +3,7 @@ import {
   Box,
   CheckCircle2,
   FileUp,
+  Loader2,
   MessageCircle,
   ShoppingBag,
   Trash2,
@@ -48,6 +49,7 @@ export function CustomQuoteStudio({ onAddCustomToCart }: CustomQuoteStudioProps)
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [stlInfo, setStlInfo] = useState<StlAnalysisResult | null>(null);
+  const [analyzing, setAnalyzing] = useState(false);
 
   const [dimX, setDimX] = useState(110);
   const [dimY, setDimY] = useState(85);
@@ -101,14 +103,21 @@ export function CustomQuoteStudio({ onAddCustomToCart }: CustomQuoteStudioProps)
   }, [dimX, dimY, dimZ, stlInfo, materialId, selectedInfill, selectedMaterial, selectedLayer, quantity]);
 
   async function handleFile(file: File | undefined) {
-    if (!file) return;
-    const result = await parseStlFile(file);
-    setStlInfo(result);
-    setDimX(result.dimX);
-    setDimY(result.dimY);
-    setDimZ(result.dimZ);
-    if (!projectName) {
-      setProjectName(file.name.replace(/\.[^.]+$/, ''));
+    if (!file || analyzing) return;
+    setAnalyzing(true);
+    try {
+      const result = await parseStlFile(file);
+      setStlInfo(result);
+      setDimX(result.dimX);
+      setDimY(result.dimY);
+      setDimZ(result.dimZ);
+      if (!projectName) {
+        setProjectName(file.name.replace(/\.[^.]+$/, ''));
+      }
+    } catch {
+      // arquivo ilegível: mantém as medidas que já estavam na tela
+    } finally {
+      setAnalyzing(false);
     }
   }
 
@@ -220,10 +229,10 @@ export function CustomQuoteStudio({ onAddCustomToCart }: CustomQuoteStudioProps)
                 }}
               >
                 <div className="upload-zone__icon">
-                  <FileUp size={22} />
+                  {analyzing ? <Loader2 size={22} className="spin" /> : <FileUp size={22} />}
                 </div>
-                <div className="upload-zone__title">
-                  Toque ou arraste seu arquivo .STL, .OBJ ou .3MF
+                <div className="upload-zone__title" aria-live="polite">
+                  {analyzing ? 'Analisando seu arquivo…' : 'Toque ou arraste seu arquivo .STL, .OBJ ou .3MF'}
                 </div>
                 <div className="upload-zone__sub">
                   Leitura instantânea local de geometria (.STL) · Privacidade total no seu aparelho

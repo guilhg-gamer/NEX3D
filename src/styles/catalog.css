@@ -406,7 +406,7 @@
     z-index: 2;
     gap: 8px;
     opacity: 0;
-    transform: translate3d(0, 10px, 0);
+    transform: translateY(10px);
     transition:
       opacity 260ms var(--ease-out),
       transform 320ms var(--ease-glide);
