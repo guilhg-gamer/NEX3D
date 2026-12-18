@@ -10,10 +10,23 @@ import './styles/sections.css';
 import { App } from './App';
 import { installZoomLock } from './hooks/useAndroidUX';
 
-installZoomLock();
+const root = createRoot(document.getElementById('root')!);
+const path = window.location.pathname;
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>
-);
+if (path === '/colaborador' || path.startsWith('/colaborador/')) {
+  // Área do colaborador: pacote separado, carregado só nesta rota (não pesa na loja)
+  import('./staff/StaffApp').then(({ StaffApp }) => {
+    root.render(
+      <StrictMode>
+        <StaffApp />
+      </StrictMode>
+    );
+  });
+} else {
+  installZoomLock();
+  root.render(
+    <StrictMode>
+      <App />
+    </StrictMode>
+  );
+}

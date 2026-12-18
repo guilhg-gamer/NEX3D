@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
+import { handleStaffApi } from '../worker/staff.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -536,12 +537,59 @@ function getWishlistForUser(userId) {
   return rows.map((r) => r.product_id);
 }
 
+// Adaptador: expõe o node:sqlite com a mesma interface do Cloudflare D1, para a área do
+// colaborador (worker/staff.js) rodar com o mesmo código aqui e em produção.
+function d1Compat(sqlite) {
+  const stmt = (sql, args = []) => ({
+    bind: (...next) => stmt(sql, next),
+    first: async () => sqlite.prepare(sql).get(...args) ?? null,
+    all: async () => ({ results: sqlite.prepare(sql).all(...args) }),
+    run: async () => {
+      const r = sqlite.prepare(sql).run(...args);
+      return { meta: { last_row_id: Number(r.lastInsertRowid), changes: Number(r.changes) } };
+    },
+  });
+  return {
+    prepare: (sql) => stmt(sql),
+    batch: async (list) => {
+      const out = [];
+      for (const s of list) out.push(await s.run());
+      return out;
+    },
+  };
+}
+const staffDb = d1Compat(db);
+const HOP_HEADERS = new Set(['host', 'connection', 'content-length', 'transfer-encoding', 'keep-alive', 'upgrade']);
+
+async function serveStaffApi(req, res, url, method) {
+  const chunks = [];
+  for await (const chunk of req) chunks.push(chunk);
+  const headers = new Headers();
+  for (const [k, v] of Object.entries(req.headers)) {
+    if (v !== undefined && !HOP_HEADERS.has(k)) headers.set(k, Array.isArray(v) ? v.join(', ') : String(v));
+  }
+  if (!headers.has('x-forwarded-for')) headers.set('x-forwarded-for', req.socket.remoteAddress || 'local');
+  const request = new Request(url.href, {
+    method,
+    headers,
+    body: method === 'GET' || method === 'HEAD' ? undefined : Buffer.concat(chunks),
+  });
+  const response = await handleStaffApi(request, staffDb, process.env);
+  res.writeHead(response.status, Object.fromEntries(response.headers));
+  res.end(Buffer.from(await response.arrayBuffer()));
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
   const pathname = url.pathname;
   const method = req.method || 'GET';
 
   try {
+    // Área do colaborador (CRM)
+    if (pathname === '/api/staff' || pathname.startsWith('/api/staff/')) {
+      return await serveStaffApi(req, res, url, method);
+    }
+
     // Health check
     if (method === 'GET' && pathname === '/api/health') {
       await expireStaleOrders();

@@ -5,6 +5,8 @@
  * - Sem dependências Node externas (100% Web APIs + Web Crypto PBKDF2)
  */
 
+import { handleStaffApi } from './staff.js';
+
 const SESSION_COOKIE = 'nex3d_session';
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 30; // 30 dias
 const ORDER_EXPIRY_MS = 5 * 60 * 1000; // 5 minutos para pagar antes de cancelar automaticamente
@@ -669,6 +671,12 @@ export default {
 
     try {
       await ensureSchema(db);
+
+      // Área do colaborador (CRM) — login próprio, permissões por papel (worker/staff.js)
+      if (pathname === '/api/staff' || pathname.startsWith('/api/staff/')) {
+        const staffResponse = await handleStaffApi(request, db, env);
+        if (staffResponse) return staffResponse;
+      }
 
       // Health check
       if (method === 'GET' && pathname === '/api/health') {

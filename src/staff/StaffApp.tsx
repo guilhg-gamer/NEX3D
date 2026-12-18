@@ -1,0 +1,429 @@
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import {
+  Bell,
+  BellOff,
+  ClipboardList,
+  ExternalLink,
+  LayoutDashboard,
+  LockKeyhole,
+  LogOut,
+  ShieldCheck,
+  Users,
+  Wallet,
+  X,
+} from 'lucide-react';
+import './staff.css';
+import { staffApi, StaffApiError, type Perm, type StageCounts, type StaffUser } from './staffApi';
+import { fmtBRL, playChime, unlockAudio } from './ui';
+import { InicioPage } from './pages/Inicio';
+import { PedidosPage } from './pages/Pedidos';
+import { FinanceiroPage } from './pages/Financeiro';
+import { ClientesPage } from './pages/Clientes';
+import { EquipePage } from './pages/Equipe';
+
+export type PageId = 'inicio' | 'pedidos' | 'financeiro' | 'clientes' | 'equipe';
+export interface PageProps {
+  me: StaffUser;
+  counts: StageCounts | null;
+  param: string;
+  go: (page: PageId, param?: string) => void;
+  refreshCounts: () => void;
+  onAuthLost: (err: unknown) => boolean;
+}
+
+const PAGES: { id: PageId; label: string; icon: ReactNode; perm: Perm }[] = [
+  { id: 'inicio', label: 'Início', icon: <LayoutDashboard size={19} />, perm: 'pedidos' },
+  { id: 'pedidos', label: 'Pedidos', icon: <ClipboardList size={19} />, perm: 'pedidos' },
+  { id: 'financeiro', label: 'Financeiro', icon: <Wallet size={19} />, perm: 'financeiro' },
+  { id: 'clientes', label: 'Clientes', icon: <Users size={19} />, perm: 'clientes' },
+  { id: 'equipe', label: 'Equipe', icon: <ShieldCheck size={19} />, perm: 'equipe' },
+];
+const BASE = '/colaborador';
+const SOUND_KEY = 'nex3d_staff_som';
+
+function readLocation(): { page: PageId; param: string } {
+  const seg = window.location.pathname.slice(BASE.length).replace(/^\/+|\/+$/g, '');
+  const page = (PAGES.find((p) => p.id === seg)?.id || 'inicio') as PageId;
+  return { page, param: new URLSearchParams(window.location.search).get('ref') || '' };
+}
+
+type AuthState = 'loading' | 'setup' | 'login' | 'trocar' | 'pronto' | 'offline';
+
+export function StaffApp() {
+  const [auth, setAuth] = useState<AuthState>('loading');
+  const [me, setMe] = useState<StaffUser | null>(null);
+  const [setupEnabled, setSetupEnabled] = useState(false);
+  const [{ page, param }, setLoc] = useState(readLocation);
+  const [counts, setCounts] = useState<StageCounts | null>(null);
+  const [sound, setSound] = useState(() => localStorage.getItem(SOUND_KEY) === '1');
+  const [toast, setToast] = useState<{ text: string; code?: string } | null>(null);
+  const lastNovoId = useRef<number | null>(null);
+
+  useEffect(() => {
+    document.title = 'NEX3D · Área do colaborador';
+    let meta = document.querySelector('meta[name="robots"]') as HTMLMetaElement | null;
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.name = 'robots';
+      document.head.appendChild(meta);
+    }
+    meta.content = 'noindex, nofollow';
+    document.body.classList.add('sx-body');
+  }, []);
+
+  const loadSession = useCallback(async () => {
+    try {
+      const res = await staffApi.me();
+      if (res.staff) {
+        setMe(res.staff);
+        setAuth(res.staff.mustChangePassword ? 'trocar' : 'pronto');
+        return;
+      }
+      const st = await staffApi.state();
+      setSetupEnabled(st.setupEnabled);
+      setAuth(st.setupRequired ? 'setup' : 'login');
+    } catch {
+      setAuth('offline');
+    }
+  }, []);
+  useEffect(() => {
+    void loadSession();
+  }, [loadSession]);
+
+  const onAuthLost = useCallback((err: unknown) => {
+    if (err instanceof StaffApiError && err.status === 401) {
+      setMe(null);
+      setAuth('login');
+      return true;
+    }
+    return false;
+  }, []);
+
+  useEffect(() => {
+    const onPop = () => setLoc(readLocation());
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+  const go = useCallback((next: PageId, ref = '') => {
+    const url = `${BASE}${next === 'inicio' ? '' : `/${next}`}${ref ? `?ref=${encodeURIComponent(ref)}` : ''}`;
+    if (`${window.location.pathname}${window.location.search}` !== url) window.history.pushState({}, '', url);
+    setLoc({ page: next, param: ref });
+    window.scrollTo({ top: 0 });
+  }, []);
+
+  // ---- pulso: novos pedidos a cada 15 s (alerta com som, notificação e título da aba)
+  const soundRef = useRef(sound);
+  soundRef.current = sound;
+  const pulse = useCallback(async () => {
+    try {
+      const res = await staffApi.pulse();
+      setCounts(res.counts);
+      const latest = res.latestNovo;
+      if (latest) {
+        if (lastNovoId.current !== null && latest.id > lastNovoId.current) {
+          setToast({ text: `Novo pedido ${latest.code} · ${latest.customerName} · ${fmtBRL(latest.total)}`, code: latest.code });
+          if (soundRef.current) playChime();
+          if ('Notification' in window && Notification.permission === 'granted' && document.visibilityState !== 'visible') {
+            new Notification('Novo pedido na NEX3D', { body: `${latest.code} · ${latest.customerName} · ${fmtBRL(latest.total)}`, icon: '/assets/brand/icon-192.png', tag: latest.code });
+          }
+        }
+        lastNovoId.current = Math.max(lastNovoId.current ?? 0, latest.id);
+      } else if (lastNovoId.current === null) lastNovoId.current = 0;
+    } catch (err) {
+      onAuthLost(err);
+    }
+  }, [onAuthLost]);
+  useEffect(() => {
+    if (auth !== 'pronto' || !me?.perms.includes('pedidos')) return;
+    void pulse();
+    const id = window.setInterval(() => void pulse(), 15000);
+    return () => window.clearInterval(id);
+  }, [auth, me, pulse]);
+  useEffect(() => {
+    const n = counts?.novo || 0;
+    document.title = n > 0 ? `(${n}) Novos pedidos · NEX3D` : 'NEX3D · Área do colaborador';
+  }, [counts]);
+
+  const toggleSound = () => {
+    const next = !sound;
+    if (next) {
+      unlockAudio();
+      playChime();
+      if ('Notification' in window && Notification.permission === 'default') void Notification.requestPermission();
+    }
+    setSound(next);
+    localStorage.setItem(SOUND_KEY, next ? '1' : '0');
+  };
+
+  const logout = async () => {
+    try {
+      await staffApi.logout();
+    } finally {
+      setMe(null);
+      setCounts(null);
+      lastNovoId.current = null;
+      setAuth('login');
+    }
+  };
+
+  if (auth === 'loading') return <AuthFrame><div className="sx-loading"><span className="sx-spinner" />Abrindo área do colaborador…</div></AuthFrame>;
+  if (auth === 'offline')
+    return (
+      <AuthFrame>
+        <h1 className="sx-auth-title">Sem conexão com o servidor</h1>
+        <p className="sx-auth-text">Não foi possível falar com a loja agora. Confira a internet e tente de novo.</p>
+        <button type="button" className="sx-btn sx-btn--primary sx-btn--block" onClick={() => void loadSession()}>Tentar de novo</button>
+      </AuthFrame>
+    );
+  if (auth === 'setup') return <SetupScreen enabled={setupEnabled} onDone={(s) => { setMe(s); setAuth('pronto'); }} />;
+  if (auth === 'login') return <LoginScreen onDone={(s) => { setMe(s); setAuth(s.mustChangePassword ? 'trocar' : 'pronto'); }} />;
+  if (auth === 'trocar' && me) return <ChangePasswordScreen me={me} onDone={() => { setMe({ ...me, mustChangePassword: false }); setAuth('pronto'); }} onLogout={logout} />;
+  if (!me) return null;
+
+  const allowed = PAGES.filter((p) => me.perms.includes(p.perm));
+  const current = allowed.find((p) => p.id === page) ? page : allowed[0]?.id || 'inicio';
+  const props: PageProps = { me, counts, param, go, refreshCounts: () => void pulse(), onAuthLost };
+
+  return (
+    <div className="sx-shell">
+      <aside className="sx-side" aria-label="Menu da área do colaborador">
+        <div className="sx-brand">
+          <img src="/assets/brand/nex3d-wordmark.webp" alt="NEX3D" width={149} height={22} />
+          <span>Colaborador</span>
+        </div>
+        <nav className="sx-nav">
+          {allowed.map((p) => (
+            <button key={p.id} type="button" className={`sx-nav-item${current === p.id ? ' is-active' : ''}`} onClick={() => go(p.id)} aria-current={current === p.id ? 'page' : undefined}>
+              {p.icon}
+              <span>{p.label}</span>
+              {p.id === 'pedidos' && (counts?.novo || 0) > 0 && <em className="sx-nav-badge">{counts?.novo}</em>}
+            </button>
+          ))}
+        </nav>
+        <div className="sx-side-foot">
+          <div className="sx-user">
+            <span className="sx-avatar" aria-hidden="true">{me.name.slice(0, 1).toUpperCase()}</span>
+            <div>
+              <strong>{me.name}</strong>
+              <small>{me.roleLabel}</small>
+            </div>
+          </div>
+          <button type="button" className="sx-nav-item" onClick={() => void logout()}>
+            <LogOut size={18} />
+            <span>Sair</span>
+          </button>
+        </div>
+      </aside>
+
+      <div className="sx-main">
+        <header className="sx-top">
+          <div className="sx-top-title">
+            <h1>{allowed.find((p) => p.id === current)?.label}</h1>
+            <span className="sx-live"><i aria-hidden="true" />Recebendo pedidos</span>
+          </div>
+          <div className="sx-top-actions">
+            <button type="button" className={`sx-btn sx-btn--ghost${sound ? ' is-on' : ''}`} onClick={toggleSound} title="Som e notificação quando chegar pedido novo">
+              {sound ? <Bell size={17} /> : <BellOff size={17} />}
+              <span className="sx-hide-sm">{sound ? 'Som ligado' : 'Ligar som'}</span>
+            </button>
+            <a className="sx-btn sx-btn--ghost" href="/" target="_blank" rel="noopener">
+              <ExternalLink size={16} />
+              <span className="sx-hide-sm">Ver loja</span>
+            </a>
+          </div>
+        </header>
+        <main className="sx-content">
+          {current === 'inicio' && <InicioPage {...props} />}
+          {current === 'pedidos' && <PedidosPage {...props} />}
+          {current === 'financeiro' && <FinanceiroPage {...props} />}
+          {current === 'clientes' && <ClientesPage {...props} />}
+          {current === 'equipe' && <EquipePage {...props} />}
+        </main>
+      </div>
+
+      <nav className="sx-tabbar" aria-label="Menu">
+        {allowed.map((p) => (
+          <button key={p.id} type="button" className={current === p.id ? 'is-active' : ''} onClick={() => go(p.id)}>
+            {p.icon}
+            <span>{p.label}</span>
+            {p.id === 'pedidos' && (counts?.novo || 0) > 0 && <em className="sx-nav-badge">{counts?.novo}</em>}
+          </button>
+        ))}
+      </nav>
+
+      {toast && (
+        <div className="sx-toast" role="status">
+          <Bell size={18} />
+          <span>{toast.text}</span>
+          {toast.code && (
+            <button type="button" className="sx-btn sx-btn--primary" onClick={() => { go('pedidos', toast.code); setToast(null); }}>
+              Abrir
+            </button>
+          )}
+          <button type="button" className="sx-icon-btn" onClick={() => setToast(null)} aria-label="Fechar aviso">
+            <X size={16} />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- telas de acesso
+function AuthFrame({ children }: { children: ReactNode }) {
+  return (
+    <div className="sx-auth">
+      <div className="sx-auth-card">
+        <div className="sx-auth-brand">
+          <img src="/assets/brand/nex3d-lockup.webp" alt="NEX3D" width={96} height={72} />
+          <span><LockKeyhole size={14} /> Área do colaborador</span>
+        </div>
+        {children}
+      </div>
+      <p className="sx-auth-foot">Acesso restrito à equipe NEX3D. Cada acesso fica registrado.</p>
+    </div>
+  );
+}
+
+function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
+  return (
+    <label className="sx-field">
+      <span>{label}</span>
+      {children}
+      {hint && <small>{hint}</small>}
+    </label>
+  );
+}
+
+function LoginScreen({ onDone }: { onDone: (s: StaffUser) => void }) {
+  const [login, setLogin] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      onDone((await staffApi.login(login.trim(), password)).staff);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não foi possível entrar.');
+      setPassword('');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <AuthFrame>
+      <h1 className="sx-auth-title">Entrar</h1>
+      <p className="sx-auth-text">Use o login que o dono da loja criou para você.</p>
+      <form onSubmit={submit} className="sx-form">
+        <Field label="Login">
+          <input value={login} onChange={(e) => setLogin(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} required autoFocus />
+        </Field>
+        <Field label="Senha">
+          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+        </Field>
+        {error && <p className="sx-form-error" role="alert">{error}</p>}
+        <button type="submit" className="sx-btn sx-btn--primary sx-btn--block" disabled={busy}>{busy ? 'Entrando…' : 'Entrar'}</button>
+        <p className="sx-auth-hint">Esqueceu a senha? Peça para o dono redefinir na aba Equipe.</p>
+      </form>
+    </AuthFrame>
+  );
+}
+
+function SetupScreen({ enabled, onDone }: { enabled: boolean; onDone: (s: StaffUser) => void }) {
+  const [f, setF] = useState({ setupToken: '', name: '', login: '', password: '', confirm: '' });
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (f.password !== f.confirm) return setError('As senhas não conferem.');
+    setBusy(true);
+    setError('');
+    try {
+      onDone((await staffApi.setup({ setupToken: f.setupToken.trim(), name: f.name.trim(), login: f.login.trim(), password: f.password })).staff);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não foi possível concluir.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (!enabled) {
+    return (
+      <AuthFrame>
+        <h1 className="sx-auth-title">Primeiro acesso</h1>
+        <p className="sx-auth-text">
+          Ainda não existe nenhum login de colaborador. Para criar o login do dono, configure o segredo
+          <code> STAFF_SETUP_TOKEN</code> (12 caracteres ou mais) no servidor e recarregue esta página.
+        </p>
+      </AuthFrame>
+    );
+  }
+  return (
+    <AuthFrame>
+      <h1 className="sx-auth-title">Primeiro acesso</h1>
+      <p className="sx-auth-text">Crie o login do dono. Depois, na aba Equipe, você escolhe quem mais pode entrar.</p>
+      <form onSubmit={submit} className="sx-form">
+        <Field label="Código de primeiro acesso" hint="O valor do STAFF_SETUP_TOKEN configurado no servidor.">
+          <input type="password" value={f.setupToken} onChange={set('setupToken')} autoComplete="off" required />
+        </Field>
+        <Field label="Seu nome">
+          <input value={f.name} onChange={set('name')} autoComplete="name" required />
+        </Field>
+        <Field label="Login" hint="Ex.: seu.nome ou e-mail">
+          <input value={f.login} onChange={set('login')} autoComplete="username" autoCapitalize="none" spellCheck={false} required />
+        </Field>
+        <Field label="Senha" hint="Mínimo 8 caracteres, com letras e números.">
+          <input type="password" value={f.password} onChange={set('password')} autoComplete="new-password" required minLength={8} />
+        </Field>
+        <Field label="Confirmar senha">
+          <input type="password" value={f.confirm} onChange={set('confirm')} autoComplete="new-password" required minLength={8} />
+        </Field>
+        {error && <p className="sx-form-error" role="alert">{error}</p>}
+        <button type="submit" className="sx-btn sx-btn--primary sx-btn--block" disabled={busy}>{busy ? 'Criando…' : 'Criar login do dono'}</button>
+      </form>
+    </AuthFrame>
+  );
+}
+
+function ChangePasswordScreen({ me, onDone, onLogout }: { me: StaffUser; onDone: () => void; onLogout: () => void }) {
+  const [f, setF] = useState({ current: '', next: '', confirm: '' });
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (f.next !== f.confirm) return setError('As senhas novas não conferem.');
+    setBusy(true);
+    setError('');
+    try {
+      await staffApi.changePassword(f.current, f.next);
+      onDone();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não foi possível trocar a senha.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <AuthFrame>
+      <h1 className="sx-auth-title">Olá, {me.name.split(' ')[0]}</h1>
+      <p className="sx-auth-text">Sua senha é temporária. Crie uma senha só sua para continuar.</p>
+      <form onSubmit={submit} className="sx-form">
+        <Field label="Senha temporária">
+          <input type="password" value={f.current} onChange={(e) => setF({ ...f, current: e.target.value })} autoComplete="current-password" required />
+        </Field>
+        <Field label="Nova senha" hint="Mínimo 8 caracteres, com letras e números.">
+          <input type="password" value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} autoComplete="new-password" required minLength={8} />
+        </Field>
+        <Field label="Confirmar nova senha">
+          <input type="password" value={f.confirm} onChange={(e) => setF({ ...f, confirm: e.target.value })} autoComplete="new-password" required minLength={8} />
+        </Field>
+        {error && <p className="sx-form-error" role="alert">{error}</p>}
+        <button type="submit" className="sx-btn sx-btn--primary sx-btn--block" disabled={busy}>{busy ? 'Salvando…' : 'Salvar nova senha'}</button>
+        <button type="button" className="sx-btn sx-btn--ghost sx-btn--block" onClick={onLogout}>Sair</button>
+      </form>
+    </AuthFrame>
+  );
+}
