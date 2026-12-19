@@ -10,7 +10,6 @@ import {
   HowItWorks,
   WelcomeCoupon,
 } from './components/ConversionSections';
-import { CustomQuoteStudio } from './components/CustomQuoteStudio';
 import { Header } from './components/Header';
 import { Hero } from './components/Hero';
 import { MaterialsAndLab } from './components/MaterialsAndLab';
@@ -333,12 +332,6 @@ export function App() {
     const defaultSize = product.sizes[1] ?? product.sizes[0];
     const defaultFinish = product.finishes[0];
     addConfiguredToCart(product, color, defaultSize, defaultFinish, 1);
-  }
-
-  function addCustomQuoteItem(item: CartItem) {
-    setCart((prev) => [...prev, item]);
-    setCartOpen(true);
-    notify('Orçamento sob medida adicionado à sacola!');
   }
 
   function updateCartQty(cartKey: string, delta: number) {
@@ -813,9 +806,6 @@ export function App() {
 
         {/* Como funciona */}
         <HowItWorks />
-
-        {/* Calculadora / Estúdio Sob Medida */}
-        <CustomQuoteStudio onAddCustomToCart={addCustomQuoteItem} />
 
         {/* Laboratório & Engenharia de Materiais */}
         <MaterialsAndLab />

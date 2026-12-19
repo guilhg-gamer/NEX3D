@@ -37,7 +37,7 @@ const MARQUEE_ITEMS = [
   '5% OFF NO PIX',
   'FRETE GRÁTIS ACIMA DE R$ 249',
   'CUPOM NEX10',
-  'ENVIE SEU .STL SOB MEDIDA',
+  'SOB MEDIDA? CHAME NA DM',
 ];
 
 const revealDelay = (ms: number) => ({ '--reveal-delay': `${ms}ms` }) as React.CSSProperties;
@@ -130,7 +130,9 @@ export function Hero({
                 </span>
               </a>
               <a
-                href="#sob-medida"
+                href={STORE_CONFIG.instagramDmUrl}
+                target="_blank"
+                rel="noopener noreferrer"
                 className="hero-cta hero-cta--glass ripple-host"
                 onClick={(e) => {
                   spawnGlassRipple(e);
@@ -140,7 +142,7 @@ export function Hero({
                 <span className="hero-cta__icon">
                   <Wand2 size={17} strokeWidth={2.3} />
                 </span>
-                <span className="hero-cta__label">Criar peça sob medida</span>
+                <span className="hero-cta__label">Orçar peça sob medida</span>
                 <span className="hero-cta__go">
                   <ArrowRight size={16} strokeWidth={2.6} className="hero-cta__arrow" />
                 </span>

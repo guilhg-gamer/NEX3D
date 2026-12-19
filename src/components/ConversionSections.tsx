@@ -19,7 +19,7 @@ import { STORE_CONFIG } from '../data/storeConfig';
 import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
 import { hapticTap, spawnGlassRipple } from '../hooks/useAndroidUX';
 import type { CategoryId, FilamentColor, Product } from '../types';
-import { buildWhatsAppUrl, formatBRL, getPixPrice } from '../utils/format';
+import { formatBRL, getPixPrice } from '../utils/format';
 
 export function getDiscountPercent(product: Product): number | null {
   if (!product.compareAtPrice || product.compareAtPrice <= product.price) return null;
@@ -182,7 +182,7 @@ const CATEGORY_TILES: {
   {
     id: 'sob-medida',
     label: 'Peça Sob Medida (.STL)',
-    hint: 'Envie sua ideia ou arquivo 3D para orçamento',
+    hint: 'Mande sua ideia no Instagram e receba o orçamento',
     image: '/images/lab-process.webp',
     customBadge: 'Sob demanda',
   },
@@ -221,7 +221,7 @@ export function CategoryTiles({ products, onSelectCategory }: CategoryTilesProps
                   spawnGlassRipple(e);
                   hapticTap(10);
                   if (tile.id === 'sob-medida') {
-                    document.getElementById('sob-medida')?.scrollIntoView({ behavior: 'smooth' });
+                    window.open(STORE_CONFIG.instagramDmUrl, '_blank', 'noopener,noreferrer');
                   } else {
                     onSelectCategory(tile.id);
                   }
@@ -334,28 +334,23 @@ export function FinalCta({ mosaicImages }: FinalCtaProps) {
           <h2 className="final-cta-card__title">Tem uma ideia? <em>A gente imprime.</em></h2>
           <p className="final-cta-card__desc">
             Presente personalizado, peça de reposição, chaveiro da sua marca ou aquele objeto que só
-            existe na sua cabeça. Mande o arquivo ou a ideia e receba o orçamento.
+            existe na sua cabeça. Mande a ideia, foto ou arquivo na nossa DM do Instagram e receba o
+            orçamento.
           </p>
           <div className="final-cta-card__actions">
             <a
-              href="#sob-medida"
+              href={STORE_CONFIG.instagramDmUrl}
+              target="_blank"
+              rel="noopener noreferrer"
               className="final-cta-btn final-cta-btn--light ripple-host"
               onClick={(e) => {
                 spawnGlassRipple(e);
                 hapticTap(10);
               }}
             >
-              Fazer orçamento
-              <ArrowRight size={17} />
-            </a>
-            <a
-              href={buildWhatsAppUrl('Olá NEX3D! Tenho uma ideia de peça em 3D e queria um orçamento.')}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="final-cta-btn final-cta-btn--glass"
-            >
               <MessageCircle size={17} />
-              Chamar no WhatsApp
+              Pedir orçamento na DM
+              <ArrowRight size={17} />
             </a>
           </div>
         </div>

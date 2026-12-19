@@ -11,6 +11,8 @@ export const STORE_CONFIG = {
   whatsappDisplay: '(98) 99999-9999',
   instagramHandle: '@nex3d.oficial',
   instagramUrl: 'https://instagram.com/nex3d.oficial',
+  /** abre a conversa direta (DM) com a loja: é por aqui que o cliente pede orçamento */
+  instagramDmUrl: 'https://ig.me/m/nex3d.oficial',
   email: 'contato@nex3d.com.br',
   location: 'Exclusivo em São Luís — MA · Entrega local e retirada',
   cityShort: 'São Luís — MA',

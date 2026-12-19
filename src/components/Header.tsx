@@ -2,6 +2,7 @@ import { Heart, Search, ShoppingBag, User } from 'lucide-react';
 import { usePulseOnChange } from '../hooks/useAnimatedPresence';
 import { hapticTap, spawnGlassRipple, useScrollProgressBar } from '../hooks/useAndroidUX';
 import type { UserProfile } from '../services/api';
+import { STORE_CONFIG } from '../data/storeConfig';
 
 interface HeaderProps {
   user: UserProfile | null;
@@ -89,7 +90,13 @@ export function Header({
           >
             Catálogo
           </a>
-          <a href="/#sob-medida" onClick={homeAnchor('#sob-medida')} className="floating-nav__link">
+          <a
+            href={STORE_CONFIG.instagramDmUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="floating-nav__link"
+            title="Pedir orçamento na DM do Instagram"
+          >
             Orçar 3D
           </a>
           <a href="/#materiais" onClick={homeAnchor('#materiais')} className="floating-nav__link">

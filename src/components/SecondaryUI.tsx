@@ -221,7 +221,7 @@ export function SearchModal({
         <div className="sheet-body" style={{ padding: 14 }}>
           {filtered.length === 0 ? (
             <p style={{ textAlign: 'center', padding: 28, color: 'var(--ink-muted)', fontSize: '0.9rem' }}>
-              Nenhuma peça encontrada para “{query}”. Você pode orçar uma peça exclusiva na seção Sob Medida!
+              Nenhuma peça encontrada para “{query}”. Você pode orçar uma peça exclusiva na nossa DM do Instagram!
             </p>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -385,7 +385,7 @@ export function WishlistModal({
 }
 
 /* -------------------- Dock Flutuante Liquid Glass para Android -------------------- */
-type MobileTab = 'inicio' | 'loja' | 'sob-medida';
+type MobileTab = 'inicio' | 'loja';
 
 export function MobileBottomNav({
   spyEnabled,
@@ -421,19 +421,16 @@ export function MobileBottomNav({
       return;
     }
     let catalogTop = Infinity;
-    let customTop = Infinity;
     let ticking = false;
 
     const measure = () => {
       const catalogEl = document.getElementById('catalogo');
-      const customEl = document.getElementById('sob-medida');
       catalogTop = catalogEl ? catalogEl.offsetTop : Infinity;
-      customTop = customEl ? customEl.offsetTop : Infinity;
     };
 
     const update = () => {
       const y = window.scrollY + 260;
-      const next: MobileTab = y >= customTop ? 'sob-medida' : y >= catalogTop ? 'loja' : 'inicio';
+      const next: MobileTab = y >= catalogTop ? 'loja' : 'inicio';
       setActiveTab((prev) => (prev === next ? prev : next));
       ticking = false;
     };
@@ -496,11 +493,13 @@ export function MobileBottomNav({
 
       <button
         type="button"
-        className={`mobile-nav-btn ripple-host ${activeTab === 'sob-medida' ? 'mobile-nav-btn--active' : ''}`}
+        className="mobile-nav-btn ripple-host"
+        aria-label="Orçar 3D: pedir orçamento na DM do Instagram"
         onClick={(e) => {
           spawnGlassRipple(e);
           hapticTap(8);
-          go('sob-medida', '#sob-medida');
+          // o orçamento é feito na DM do Instagram
+          window.open(STORE_CONFIG.instagramDmUrl, '_blank', 'noopener,noreferrer');
         }}
       >
         <Box size={20} />
@@ -579,7 +578,7 @@ export function Footer() {
             <div className="footer-col__title">Loja</div>
             <div className="footer-links">
               <a href="#catalogo">Toda a Coleção</a>
-              <a href="#sob-medida">Orçamento .STL Sob Medida</a>
+              <a href={STORE_CONFIG.instagramDmUrl} target="_blank" rel="noopener noreferrer">Orçamento sob medida (DM)</a>
               <a href="#materiais">Engenharia de Materiais</a>
               <a href="#avaliacoes">Avaliações de Clientes</a>
             </div>

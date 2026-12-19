@@ -340,7 +340,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: 'faq-2',
     question: 'Posso enviar meu próprio arquivo .STL ou pedir uma peça personalizada?',
     answer:
-      'Com certeza! Na seção "Sua ideia, impressa em 3D" aqui na página, você pode enviar seu arquivo .STL, .OBJ ou .3MF (ou informar as medidas) e ver a estimativa na hora. Depois é só adicionar na sacola ou mandar direto no nosso WhatsApp.',
+      'Com certeza! É só chamar na nossa DM do Instagram (@nex3d.oficial) e mandar sua ideia, uma foto de referência ou o arquivo .STL, .OBJ ou .3MF com as medidas. A gente responde com o orçamento, o material indicado e o prazo.',
   },
   {
     id: 'faq-3',
