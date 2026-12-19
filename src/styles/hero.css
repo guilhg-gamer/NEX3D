@@ -422,63 +422,178 @@
   }
 }
 
+/* Botões da abertura: ícone em selo redondo, rótulo, seta em selo; o principal é
+   azul da marca com brilho que passa; o secundário é vidro escuro com borda em degradê. */
 .hero-cta {
   position: relative;
   overflow: hidden;
+  isolation: isolate;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 10px;
-  min-height: 54px;
-  padding: 0 26px;
-  border-radius: 16px;
+  gap: 12px;
+  min-height: 60px;
+  padding: 0 8px 0 8px;
+  border-radius: 18px;
   font-family: var(--font-brand);
   font-size: 0.8rem;
   font-weight: 800;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.03em;
   white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
   transition:
     transform 260ms var(--ease-out),
     box-shadow 320ms var(--ease-smooth),
-    background-color 240ms var(--ease-smooth);
+    filter 240ms var(--ease-smooth);
 }
 
 .hero-cta:active {
   transform: scale(0.97);
 }
 
-.hero-cta--solid {
-  background: #ffffff;
-  color: #050a16;
-  box-shadow:
-    inset 0 -2px 0 rgba(0, 40, 120, 0.12),
-    0 18px 40px -16px rgba(120, 190, 255, 0.6);
+.hero-cta__label {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  padding-right: 6px;
 }
 
-.hero-cta--glass {
-  color: #ffffff;
+/* celular: a NEX3D Display é larga; rótulo e selos um pouco menores para caber com folga */
+@media (max-width: 479px) {
+  .hero-cta {
+    gap: 10px;
+    font-size: 0.7rem;
+    letter-spacing: 0.02em;
+  }
+  .hero-cta .hero-cta__icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+  }
+  .hero-cta .hero-cta__go {
+    width: 34px;
+    height: 34px;
+  }
+}
+
+.hero-cta__icon,
+.hero-cta__go {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+}
+
+.hero-cta__go {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  margin-left: auto;
 }
 
 .hero-cta__arrow {
   transition: transform 260ms var(--ease-out);
 }
 
-@media (hover: hover) {
-  .hero-cta--solid:hover {
-    transform: translateY(-2px);
-    box-shadow:
-      inset 0 -2px 0 rgba(0, 40, 120, 0.12),
-      0 26px 50px -18px rgba(120, 190, 255, 0.8);
+/* principal */
+.hero-cta--solid {
+  color: #ffffff;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 46%),
+    linear-gradient(110deg, #0a5cff 0%, #0077ff 45%, #00aeff 100%);
+  border: 1px solid rgba(160, 215, 255, 0.55);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -4px 10px rgba(0, 30, 130, 0.35),
+    0 16px 36px -12px rgba(0, 110, 255, 0.85),
+    0 0 0 4px rgba(0, 140, 255, 0.12);
+}
+
+.hero-cta--solid .hero-cta__icon {
+  background: #ffffff;
+  color: #0a5cff;
+  box-shadow: 0 6px 14px -6px rgba(0, 30, 120, 0.6);
+}
+
+.hero-cta--solid .hero-cta__go {
+  background: rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+}
+
+/* brilho que atravessa o botão principal (3 vezes no toque, contínuo no PC) */
+.hero-cta--solid::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 45%;
+  background: linear-gradient(100deg, transparent 0%, rgba(255, 255, 255, 0.42) 50%, transparent 100%);
+  transform: translateX(-160%) skewX(-20deg);
+  animation: ctaShine 3.6s var(--ease-smooth) 3.4s infinite;
+  pointer-events: none;
+}
+
+@media (hover: none) {
+  .hero-cta--solid::after {
+    animation-iteration-count: 3;
   }
-  .hero-cta--solid:hover .hero-cta__arrow {
-    transform: translateX(4px);
+}
+
+@keyframes ctaShine {
+  0% { transform: translateX(-160%) skewX(-20deg); }
+  35%, 100% { transform: translateX(330%) skewX(-20deg); }
+}
+
+/* secundário: vidro escuro com borda em degradê */
+.hero-cta--glass {
+  color: #ffffff;
+  border: 1px solid transparent;
+  background:
+    linear-gradient(180deg, rgba(14, 22, 44, 0.92), rgba(8, 12, 26, 0.92)) padding-box,
+    linear-gradient(120deg, rgba(143, 216, 255, 0.85), rgba(0, 102, 255, 0.35) 45%, rgba(143, 216, 255, 0.7)) border-box;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 14px 32px -16px rgba(0, 120, 255, 0.55);
+}
+
+.hero-cta--glass .hero-cta__icon {
+  color: #8fd8ff;
+  background: radial-gradient(120% 120% at 30% 0%, rgba(0, 174, 255, 0.35) 0%, rgba(0, 102, 255, 0.1) 70%);
+  border: 1px solid rgba(0, 174, 255, 0.35);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.hero-cta--glass .hero-cta__go {
+  color: #8fd8ff;
+  background: rgba(143, 216, 255, 0.08);
+  border: 1px solid rgba(143, 216, 255, 0.22);
+}
+
+@media (hover: hover) {
+  .hero-cta:hover {
+    transform: translateY(-2px);
+  }
+  .hero-cta:hover .hero-cta__arrow {
+    transform: translateX(3px);
+  }
+  .hero-cta--solid:hover {
+    filter: brightness(1.08);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.45),
+      inset 0 -4px 10px rgba(0, 30, 130, 0.35),
+      0 22px 46px -14px rgba(0, 120, 255, 0.95),
+      0 0 0 5px rgba(0, 140, 255, 0.18);
   }
   .hero-cta--glass:hover {
-    transform: translateY(-2px);
-    background:
-      linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.05) 100%),
-      rgba(9, 12, 22, 0.5);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.1),
+      0 18px 40px -14px rgba(0, 140, 255, 0.75);
   }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-cta--solid::after { animation: none; }
 }
 
 .hero-proof {

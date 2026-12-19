@@ -113,20 +113,29 @@ export function Hero({
                   hapticTap(10);
                 }}
               >
-                <Flame size={18} strokeWidth={2.2} />
-                <span>Ver os mais vendidos</span>
-                <ArrowRight size={17} className="hero-cta__arrow" />
+                <span className="hero-cta__icon">
+                  <Flame size={17} strokeWidth={2.3} />
+                </span>
+                <span className="hero-cta__label">Ver os mais vendidos</span>
+                <span className="hero-cta__go">
+                  <ArrowRight size={16} strokeWidth={2.6} className="hero-cta__arrow" />
+                </span>
               </a>
               <a
                 href="#sob-medida"
-                className="hero-cta hero-cta--glass liquid-glass ripple-host"
+                className="hero-cta hero-cta--glass ripple-host"
                 onClick={(e) => {
                   spawnGlassRipple(e);
                   hapticTap(8);
                 }}
               >
-                <Wand2 size={18} strokeWidth={2.2} />
-                <span>Criar peça sob medida</span>
+                <span className="hero-cta__icon">
+                  <Wand2 size={17} strokeWidth={2.3} />
+                </span>
+                <span className="hero-cta__label">Criar peça sob medida</span>
+                <span className="hero-cta__go">
+                  <ArrowRight size={16} strokeWidth={2.6} className="hero-cta__arrow" />
+                </span>
               </a>
             </div>
 
