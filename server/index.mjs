@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { handleStaffApi } from '../worker/staff.js';
+import { handleSupportApi } from '../worker/support.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -562,6 +563,11 @@ const staffDb = d1Compat(db);
 const HOP_HEADERS = new Set(['host', 'connection', 'content-length', 'transfer-encoding', 'keep-alive', 'upgrade']);
 
 async function serveStaffApi(req, res, url, method) {
+  return serveWebHandler(req, res, url, method, (request) => handleStaffApi(request, staffDb, process.env));
+}
+
+// Converte a requisição Node em Request (Web API) e entrega a um handler do worker.
+async function serveWebHandler(req, res, url, method, handler) {
   const chunks = [];
   for await (const chunk of req) chunks.push(chunk);
   const headers = new Headers();
@@ -574,7 +580,7 @@ async function serveStaffApi(req, res, url, method) {
     headers,
     body: method === 'GET' || method === 'HEAD' ? undefined : Buffer.concat(chunks),
   });
-  const response = await handleStaffApi(request, staffDb, process.env);
+  const response = await handler(request);
   res.writeHead(response.status, Object.fromEntries(response.headers));
   res.end(Buffer.from(await response.arrayBuffer()));
 }
@@ -588,6 +594,12 @@ const server = http.createServer(async (req, res) => {
     // Área do colaborador (CRM)
     if (pathname === '/api/staff' || pathname.startsWith('/api/staff/')) {
       return await serveStaffApi(req, res, url, method);
+    }
+
+    // Suporte ao cliente (chamados) — mesmo código do worker, com o cliente logado
+    if (pathname === '/api/support' || pathname.startsWith('/api/support/')) {
+      const auth = getAuthenticatedUser(req);
+      return await serveWebHandler(req, res, url, method, (request) => handleSupportApi(request, staffDb, auth ? auth.user : null));
     }
 
     // Health check

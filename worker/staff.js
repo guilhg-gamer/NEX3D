@@ -13,6 +13,8 @@
  * - Permissões conferidas no servidor em cada rota (o front só esconde o que o papel não pode ver).
  */
 
+import { handleStaffSupport, staffSupportPulse } from './support.js';
+
 const STAFF_COOKIE = 'nex3d_staff';
 const STAFF_TTL_MS = 12 * 60 * 60 * 1000;
 const LOCK_FAILS = 5;
@@ -22,9 +24,9 @@ const TZ_OFFSET_MS = -3 * 60 * 60 * 1000; // São Luís (UTC−3, sem horário d
 const enc = new TextEncoder();
 
 export const ROLES = {
-  dono: { label: 'Dono(a)', perms: ['pedidos', 'clientes', 'financeiro', 'equipe'] },
-  gerente: { label: 'Gerente', perms: ['pedidos', 'clientes', 'financeiro'] },
-  atendimento: { label: 'Atendimento', perms: ['pedidos', 'clientes'] },
+  dono: { label: 'Dono(a)', perms: ['pedidos', 'clientes', 'suporte', 'financeiro', 'equipe'] },
+  gerente: { label: 'Gerente', perms: ['pedidos', 'clientes', 'suporte', 'financeiro'] },
+  atendimento: { label: 'Atendimento', perms: ['pedidos', 'clientes', 'suporte'] },
   producao: { label: 'Produção', perms: ['pedidos'] },
 };
 
@@ -716,7 +718,16 @@ export async function handleStaffApi(request, db, env = {}) {
       const last = await db
         .prepare(`SELECT ${ORDER_COLS} FROM orders WHERE payment_status = 'paid' AND COALESCE(production_stage, '') = '' ORDER BY id DESC LIMIT 1`)
         .first();
-      return json({ counts, latestNovo: last ? staffOrder(last) : null, serverTime: new Date().toISOString() });
+      const out = { counts, latestNovo: last ? staffOrder(last) : null, serverTime: new Date().toISOString() };
+      if (me.perms.includes('suporte')) out.support = await staffSupportPulse(db);
+      return json(out);
+    }
+
+    // ---- suporte ao cliente (chamados) — worker/support.js
+    if (path === '/api/staff/support' || path.startsWith('/api/staff/support/')) {
+      need(me, 'suporte');
+      const res = await handleStaffSupport(request, db, path, method, me, (action, detail) => audit(db, me, action, detail, ip));
+      if (res) return res;
     }
 
     // ---- início

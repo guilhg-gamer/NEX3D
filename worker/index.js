@@ -6,6 +6,7 @@
  */
 
 import { handleStaffApi } from './staff.js';
+import { handleSupportApi } from './support.js';
 
 const SESSION_COOKIE = 'nex3d_session';
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 30; // 30 dias
@@ -676,6 +677,13 @@ export default {
       if (pathname === '/api/staff' || pathname.startsWith('/api/staff/')) {
         const staffResponse = await handleStaffApi(request, db, env);
         if (staffResponse) return staffResponse;
+      }
+
+      // Suporte ao cliente (chamados) — só para cliente logado (worker/support.js)
+      if (pathname === '/api/support' || pathname.startsWith('/api/support/')) {
+        const auth = await getAuthenticatedUser(db, request);
+        const supportResponse = await handleSupportApi(request, db, auth ? auth.user : null);
+        if (supportResponse) return supportResponse;
       }
 
       // Health check

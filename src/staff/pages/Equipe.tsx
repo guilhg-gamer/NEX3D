@@ -5,10 +5,10 @@ import { staffApi, type AuditRow, type RoleId, type StaffUser } from '../staffAp
 import { Empty, ErrorNote, Loading, Modal, fmtDateTime } from '../ui';
 
 const ROLES: { id: RoleId; label: string; can: string }[] = [
-  { id: 'dono', label: 'Dono(a)', can: 'Tudo: pedidos, clientes, financeiro e equipe' },
-  { id: 'gerente', label: 'Gerente', can: 'Pedidos, clientes e financeiro' },
-  { id: 'atendimento', label: 'Atendimento', can: 'Pedidos e clientes (sem financeiro)' },
-  { id: 'producao', label: 'Produção', can: 'Só a fila de pedidos' },
+  { id: 'dono', label: 'Dono(a)', can: 'Tudo: pedidos, clientes, suporte, financeiro e equipe' },
+  { id: 'gerente', label: 'Gerente', can: 'Pedidos, clientes, suporte e financeiro' },
+  { id: 'atendimento', label: 'Atendimento', can: 'Pedidos, clientes e suporte (sem financeiro)' },
+  { id: 'producao', label: 'Produção', can: 'Só a fila de pedidos (sem suporte)' },
 ];
 const ACTIONS: Record<string, string> = {
   primeiro_acesso: 'Criou o login do dono',
@@ -21,6 +21,8 @@ const ACTIONS: Record<string, string> = {
   configuracoes: 'Alterou configurações',
   equipe_criou: 'Criou login',
   equipe_alterou: 'Alterou login',
+  suporte_resposta: 'Respondeu chamado do suporte',
+  suporte_alterou: 'Alterou chamado do suporte',
 };
 
 /** Senha temporária forte gerada no navegador (o dono repassa à pessoa, que troca no 1º acesso). */

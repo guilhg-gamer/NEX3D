@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, ChevronDown, Loader2, SlidersHorizontal } from 'lucide-react';
 import { AccountPage, type AccountRoute } from './components/AccountPage';
 import { CartDrawer } from './components/CartDrawer';
@@ -41,6 +41,9 @@ import type {
   ProductSize,
 } from './types';
 
+// Central de suporte: pacote separado, só carrega quando o cliente abre /suporte
+const SupportPage = lazy(() => import('./support/SupportPage'));
+
 type SortOption = 'featured' | 'price-asc' | 'price-desc' | 'newest';
 
 const CART_STORAGE_KEY = 'nex3d_cart_v1';
@@ -73,7 +76,7 @@ function loadStorage<T>(key: string, fallback: T): T {
   }
 }
 
-type AppRoute = '/' | AccountRoute | '/pagamento' | '/pagamento-concluido';
+type AppRoute = '/' | AccountRoute | '/pagamento' | '/pagamento-concluido' | '/suporte';
 
 function readInitialRoute(): AppRoute {
   const path = window.location.pathname;
@@ -82,7 +85,8 @@ function readInitialRoute(): AppRoute {
     path === '/entrar' ||
     path === '/minha-conta' ||
     path === '/pagamento' ||
-    path === '/pagamento-concluido'
+    path === '/pagamento-concluido' ||
+    path === '/suporte'
   ) {
     return path;
   }
@@ -500,6 +504,33 @@ export function App() {
             onNotify={notify}
           />
         )
+      ) : route === '/suporte' ? (
+        <Suspense
+          fallback={
+            <div className="account-page">
+              <main className="container account-page__main" style={{ justifyContent: 'center' }}>
+                <Loader2 size={26} className="spin" color="#00AEFF" />
+              </main>
+            </div>
+          }
+        >
+          <SupportPage
+            user={user}
+            authChecked={authChecked}
+            onNavigate={(path) => {
+              if (path === '/entrar' || path === '/criar-conta') {
+                // depois de entrar, volta para o suporte
+                try {
+                  sessionStorage.setItem('nex3d_after_auth', '/suporte');
+                } catch {
+                  // ignora
+                }
+              }
+              navigateTo(path);
+            }}
+            onNotify={notify}
+          />
+        </Suspense>
       ) : route === '/pagamento-concluido' ? (
         <PaymentSuccessPage
           user={user}
@@ -532,9 +563,19 @@ export function App() {
                 navigateTo('/pagamento');
               }
             } else {
-              navigateTo('/minha-conta');
+              let after = '';
+              try {
+                after = sessionStorage.getItem('nex3d_after_auth') || '';
+                sessionStorage.removeItem('nex3d_after_auth');
+              } catch {
+                // ignora
+              }
+              navigateTo(after === '/suporte' ? '/suporte' : '/minha-conta');
             }
           }}
+          onOpenSupport={(orderCode) =>
+            navigateTo('/suporte', { search: orderCode ? `?novo=1&pedido=${encodeURIComponent(orderCode)}` : '' })
+          }
           onProfileUpdate={(updated) => setUser(updated)}
           onResumeOrder={handleResumeOrder}
           onReorderItems={handleReorderItems}

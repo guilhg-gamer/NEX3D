@@ -4,6 +4,7 @@ import {
   BellOff,
   ClipboardList,
   ExternalLink,
+  Headphones,
   LayoutDashboard,
   LockKeyhole,
   LogOut,
@@ -13,18 +14,21 @@ import {
   X,
 } from 'lucide-react';
 import './staff.css';
-import { staffApi, StaffApiError, type Perm, type StageCounts, type StaffUser } from './staffApi';
+import { staffApi, StaffApiError, type Perm, type StageCounts, type StaffUser, type SupportPulse } from './staffApi';
 import { fmtBRL, playChime, unlockAudio } from './ui';
 import { InicioPage } from './pages/Inicio';
 import { PedidosPage } from './pages/Pedidos';
 import { FinanceiroPage } from './pages/Financeiro';
 import { ClientesPage } from './pages/Clientes';
 import { EquipePage } from './pages/Equipe';
+import { SuportePage } from './pages/Suporte';
 
-export type PageId = 'inicio' | 'pedidos' | 'financeiro' | 'clientes' | 'equipe';
+export type PageId = 'inicio' | 'pedidos' | 'suporte' | 'financeiro' | 'clientes' | 'equipe';
 export interface PageProps {
   me: StaffUser;
   counts: StageCounts | null;
+  /** Contadores do suporte (vem no pulso; null sem permissão 'suporte'). */
+  support: SupportPulse | null;
   param: string;
   go: (page: PageId, param?: string) => void;
   refreshCounts: () => void;
@@ -34,6 +38,7 @@ export interface PageProps {
 const PAGES: { id: PageId; label: string; icon: ReactNode; perm: Perm }[] = [
   { id: 'inicio', label: 'Início', icon: <LayoutDashboard size={19} />, perm: 'pedidos' },
   { id: 'pedidos', label: 'Pedidos', icon: <ClipboardList size={19} />, perm: 'pedidos' },
+  { id: 'suporte', label: 'Suporte', icon: <Headphones size={19} />, perm: 'suporte' },
   { id: 'financeiro', label: 'Financeiro', icon: <Wallet size={19} />, perm: 'financeiro' },
   { id: 'clientes', label: 'Clientes', icon: <Users size={19} />, perm: 'clientes' },
   { id: 'equipe', label: 'Equipe', icon: <ShieldCheck size={19} />, perm: 'equipe' },
@@ -56,8 +61,10 @@ export function StaffApp() {
   const [{ page, param }, setLoc] = useState(readLocation);
   const [counts, setCounts] = useState<StageCounts | null>(null);
   const [sound, setSound] = useState(() => localStorage.getItem(SOUND_KEY) === '1');
-  const [toast, setToast] = useState<{ text: string; code?: string } | null>(null);
+  const [support, setSupport] = useState<SupportPulse | null>(null);
+  const [toast, setToast] = useState<{ text: string; code?: string; page?: PageId; kind?: 'pedido' | 'suporte' } | null>(null);
   const lastNovoId = useRef<number | null>(null);
+  const lastSupportMsgId = useRef<number | null>(null);
 
   useEffect(() => {
     document.title = 'NEX3D · Área do colaborador';
@@ -121,7 +128,7 @@ export function StaffApp() {
       const latest = res.latestNovo;
       if (latest) {
         if (lastNovoId.current !== null && latest.id > lastNovoId.current) {
-          setToast({ text: `Novo pedido ${latest.code} · ${latest.customerName} · ${fmtBRL(latest.total)}`, code: latest.code });
+          setToast({ text: `Novo pedido ${latest.code} · ${latest.customerName} · ${fmtBRL(latest.total)}`, code: latest.code, page: 'pedidos', kind: 'pedido' });
           if (soundRef.current) playChime();
           if ('Notification' in window && Notification.permission === 'granted' && document.visibilityState !== 'visible') {
             new Notification('Novo pedido na NEX3D', { body: `${latest.code} · ${latest.customerName} · ${fmtBRL(latest.total)}`, icon: '/assets/brand/icon-192.png', tag: latest.code });
@@ -129,6 +136,24 @@ export function StaffApp() {
         }
         lastNovoId.current = Math.max(lastNovoId.current ?? 0, latest.id);
       } else if (lastNovoId.current === null) lastNovoId.current = 0;
+
+      // suporte: cliente abriu chamado ou respondeu
+      setSupport(res.support || null);
+      const msg = res.support?.latestCustomerMessage || null;
+      if (msg) {
+        if (lastSupportMsgId.current !== null && msg.id > lastSupportMsgId.current) {
+          setToast((cur) =>
+            cur && cur.kind === 'pedido'
+              ? cur // aviso de pedido novo tem prioridade
+              : { text: `Mensagem no suporte ${msg.code} · ${msg.customerName} · ${msg.subject}`, code: msg.code, page: 'suporte', kind: 'suporte' }
+          );
+          if (soundRef.current) playChime();
+          if ('Notification' in window && Notification.permission === 'granted' && document.visibilityState !== 'visible') {
+            new Notification('Cliente no suporte · NEX3D', { body: `${msg.code} · ${msg.customerName} · ${msg.subject}`, icon: '/assets/brand/icon-192.png', tag: `sup-${msg.id}` });
+          }
+        }
+        lastSupportMsgId.current = Math.max(lastSupportMsgId.current ?? 0, msg.id);
+      } else if (lastSupportMsgId.current === null) lastSupportMsgId.current = 0;
     } catch (err) {
       onAuthLost(err);
     }
@@ -141,8 +166,10 @@ export function StaffApp() {
   }, [auth, me, pulse]);
   useEffect(() => {
     const n = counts?.novo || 0;
-    document.title = n > 0 ? `(${n}) Novos pedidos · NEX3D` : 'NEX3D · Área do colaborador';
-  }, [counts]);
+    const s = support?.counts.aberto || 0;
+    document.title =
+      n > 0 ? `(${n}) Novos pedidos · NEX3D` : s > 0 ? `(${s}) Suporte aguardando · NEX3D` : 'NEX3D · Área do colaborador';
+  }, [counts, support]);
 
   const toggleSound = () => {
     const next = !sound;
@@ -182,7 +209,9 @@ export function StaffApp() {
 
   const allowed = PAGES.filter((p) => me.perms.includes(p.perm));
   const current = allowed.find((p) => p.id === page) ? page : allowed[0]?.id || 'inicio';
-  const props: PageProps = { me, counts, param, go, refreshCounts: () => void pulse(), onAuthLost };
+  const props: PageProps = { me, counts, support, param, go, refreshCounts: () => void pulse(), onAuthLost };
+  // selo no menu: pedidos novos (Pedidos) e clientes esperando resposta (Suporte)
+  const badgeOf = (id: PageId) => (id === 'pedidos' ? counts?.novo || 0 : id === 'suporte' ? support?.counts.aberto || 0 : 0);
 
   return (
     <div className="sx-shell">
@@ -196,7 +225,7 @@ export function StaffApp() {
             <button key={p.id} type="button" className={`sx-nav-item${current === p.id ? ' is-active' : ''}`} onClick={() => go(p.id)} aria-current={current === p.id ? 'page' : undefined}>
               {p.icon}
               <span>{p.label}</span>
-              {p.id === 'pedidos' && (counts?.novo || 0) > 0 && <em className="sx-nav-badge">{counts?.novo}</em>}
+              {badgeOf(p.id) > 0 && <em className="sx-nav-badge">{badgeOf(p.id)}</em>}
             </button>
           ))}
         </nav>
@@ -235,6 +264,7 @@ export function StaffApp() {
         <main className="sx-content">
           {current === 'inicio' && <InicioPage {...props} />}
           {current === 'pedidos' && <PedidosPage {...props} />}
+          {current === 'suporte' && <SuportePage {...props} />}
           {current === 'financeiro' && <FinanceiroPage {...props} />}
           {current === 'clientes' && <ClientesPage {...props} />}
           {current === 'equipe' && <EquipePage {...props} />}
@@ -246,17 +276,17 @@ export function StaffApp() {
           <button key={p.id} type="button" className={current === p.id ? 'is-active' : ''} onClick={() => go(p.id)}>
             {p.icon}
             <span>{p.label}</span>
-            {p.id === 'pedidos' && (counts?.novo || 0) > 0 && <em className="sx-nav-badge">{counts?.novo}</em>}
+            {badgeOf(p.id) > 0 && <em className="sx-nav-badge">{badgeOf(p.id)}</em>}
           </button>
         ))}
       </nav>
 
       {toast && (
         <div className="sx-toast" role="status">
-          <Bell size={18} />
+          {toast.kind === 'suporte' ? <Headphones size={18} /> : <Bell size={18} />}
           <span>{toast.text}</span>
           {toast.code && (
-            <button type="button" className="sx-btn sx-btn--primary" onClick={() => { go('pedidos', toast.code); setToast(null); }}>
+            <button type="button" className="sx-btn sx-btn--primary" onClick={() => { go(toast.page || 'pedidos', toast.code); setToast(null); }}>
               Abrir
             </button>
           )}

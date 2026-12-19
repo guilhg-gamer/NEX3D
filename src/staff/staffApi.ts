@@ -1,6 +1,6 @@
 // Cliente da API da Área do Colaborador (/api/staff/*). O cookie de sessão é HttpOnly; o front nunca vê o token.
 
-export type Perm = 'pedidos' | 'clientes' | 'financeiro' | 'equipe';
+export type Perm = 'pedidos' | 'clientes' | 'suporte' | 'financeiro' | 'equipe';
 export type RoleId = 'dono' | 'gerente' | 'atendimento' | 'producao';
 export type StageId = 'aguardando' | 'novo' | 'producao' | 'acabamento' | 'pronto' | 'entrega' | 'concluido' | 'cancelado';
 
@@ -175,6 +175,61 @@ export interface AuditRow {
   createdAt: string;
 }
 
+export type TicketStatus = 'aberto' | 'respondido' | 'resolvido';
+export interface SupportCounts {
+  aberto: number;
+  respondido: number;
+  resolvido: number;
+  naoLidos: number;
+  meus?: number;
+}
+export interface SupportPulse {
+  counts: SupportCounts;
+  latestCustomerMessage: { id: number; code: string; subject: string; customerName: string } | null;
+}
+export interface StaffTicket {
+  id: number;
+  code: string;
+  subject: string;
+  category: string;
+  categoryLabel: string;
+  status: TicketStatus;
+  statusLabel: string;
+  orderCode: string;
+  lastAuthor: 'cliente' | 'equipe' | 'sistema';
+  createdAt: string;
+  updatedAt: string;
+  resolvedAt: string | null;
+  unread: boolean;
+  lastMessage: string;
+  userId: number;
+  customerKey: string;
+  customerName: string;
+  customerEmail: string;
+  customerPhone: string;
+  priority: 'normal' | 'urgente';
+  assignedStaffId: number | null;
+  assignedStaffName: string;
+  lastCustomerAt: string | null;
+}
+export interface StaffTicketMessage {
+  id: number;
+  author: 'cliente' | 'equipe' | 'sistema';
+  body: string;
+  staffName: string;
+  internal: boolean;
+  createdAt: string;
+}
+export interface StaffTicketDetail {
+  ticket: StaffTicket;
+  messages: StaffTicketMessage[];
+  customer: {
+    key: string;
+    ticketsCount: number;
+    orders: { code: string; total: number; paymentStatus: string; stage: string; customerStatus: string; createdAt: string }[];
+  };
+}
+
 export class StaffApiError extends Error {
   status: number;
   constructor(status: number, message: string) {
@@ -209,7 +264,13 @@ export const staffApi = {
   logout: () => req<{ ok: true }>('POST', '/api/staff/logout', {}),
   me: () => req<{ staff: StaffUser | null; stages: StageDef[] }>('GET', '/api/staff/me'),
   changePassword: (current: string, next: string) => req<{ ok: true }>('POST', '/api/staff/me/password', { current, next }),
-  pulse: () => req<{ counts: StageCounts; latestNovo: OrderSummary | null; serverTime: string }>('GET', '/api/staff/pulse'),
+  pulse: () => req<{ counts: StageCounts; latestNovo: OrderSummary | null; serverTime: string; support?: SupportPulse }>('GET', '/api/staff/pulse'),
+  supportList: (status: string, q?: string) => req<{ tickets: StaffTicket[]; counts: SupportCounts }>('GET', `/api/staff/support${qs({ status, q })}`),
+  supportGet: (code: string) => req<StaffTicketDetail>('GET', `/api/staff/support/${encodeURIComponent(code)}`),
+  supportReply: (code: string, p: { message: string; internal?: boolean; status?: TicketStatus }) =>
+    req<{ ok: true }>('POST', `/api/staff/support/${encodeURIComponent(code)}/reply`, p),
+  supportUpdate: (code: string, p: { status?: TicketStatus; priority?: 'normal' | 'urgente'; assign?: 'me' | 'none'; markUnread?: boolean }) =>
+    req<{ ok: true }>('PATCH', `/api/staff/support/${encodeURIComponent(code)}`, p),
   overview: () => req<Overview>('GET', '/api/staff/overview'),
   orders: (stage?: string, q?: string) => req<{ orders: OrderSummary[]; counts: StageCounts }>('GET', `/api/staff/orders${qs({ stage, q })}`),
   order: (code: string) =>

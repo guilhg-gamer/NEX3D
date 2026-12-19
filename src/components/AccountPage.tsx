@@ -11,6 +11,7 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
+  Headphones,
   Loader2,
   Lock,
   LogOut,
@@ -77,6 +78,8 @@ interface AccountPageProps {
   onReorderItems: (items: CartItem[]) => void;
   onLogout: () => void;
   onNotify: (msg: string) => void;
+  /** Abre a central de suporte; com código, já abre um chamado novo ligado ao pedido. */
+  onOpenSupport?: (orderCode?: string) => void;
 }
 
 export function AccountPage({
@@ -90,7 +93,17 @@ export function AccountPage({
   onReorderItems,
   onLogout,
   onNotify,
+  onOpenSupport,
 }: AccountPageProps) {
+  // Selo "resposta nova do suporte" em Minha conta
+  const [supportUnread, setSupportUnread] = useState(0);
+  useEffect(() => {
+    if (!user) return;
+    fetch('/api/support/unread', { credentials: 'same-origin', cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : { unread: 0 }))
+      .then((d) => setSupportUnread(Number(d.unread) || 0))
+      .catch(() => {});
+  }, [user]);
   // Campos de Criar Conta
   const [name, setName] = useState('');
   const [age, setAge] = useState('');
@@ -751,11 +764,67 @@ export function AccountPage({
                 </div>
               </div>
 
-              <button type="button" className="btn btn--outline btn--sm" onClick={handleLogoutClick}>
-                <LogOut size={14} />
-                Sair
-              </button>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                {onOpenSupport && (
+                  <button
+                    type="button"
+                    className="btn btn--outline btn--sm"
+                    onClick={() => onOpenSupport()}
+                    style={{ position: 'relative' }}
+                  >
+                    <Headphones size={14} />
+                    Suporte
+                    {supportUnread > 0 && (
+                      <span
+                        aria-label={`${supportUnread} resposta(s) nova(s)`}
+                        style={{
+                          minWidth: 18,
+                          height: 18,
+                          padding: '0 5px',
+                          borderRadius: 99,
+                          background: '#00AEFF',
+                          color: '#001424',
+                          fontSize: '0.7rem',
+                          fontWeight: 800,
+                          display: 'inline-grid',
+                          placeItems: 'center',
+                        }}
+                      >
+                        {supportUnread}
+                      </span>
+                    )}
+                  </button>
+                )}
+                <button type="button" className="btn btn--outline btn--sm" onClick={handleLogoutClick}>
+                  <LogOut size={14} />
+                  Sair
+                </button>
+              </div>
             </div>
+            {supportUnread > 0 && onOpenSupport && (
+              <button
+                type="button"
+                className="liquid-glass-tile"
+                onClick={() => onOpenSupport()}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  padding: '12px 14px',
+                  borderRadius: 'var(--radius-md)',
+                  border: '1px solid rgba(0, 174, 255, 0.45)',
+                  color: 'inherit',
+                  textAlign: 'left',
+                  cursor: 'pointer',
+                }}
+              >
+                <Headphones size={18} color="#00AEFF" />
+                <span style={{ flex: 1, fontSize: '0.9rem' }}>
+                  A equipe NEX3D respondeu {supportUnread === 1 ? 'o seu chamado' : `${supportUnread} chamados`}.
+                </span>
+                <ChevronRight size={16} />
+              </button>
+            )}
 
             <div className="auth-tabs liquid-glass-tile" role="tablist">
               <button
@@ -1261,6 +1330,19 @@ export function AccountPage({
                       <MessageCircle size={17} />
                       Acompanhar no WhatsApp
                     </a>
+                    {onOpenSupport && (
+                      <button
+                        type="button"
+                        className="btn btn--outline btn--full btn--sm"
+                        onClick={() => {
+                          setSelectedOrderCode(null);
+                          onOpenSupport(ord.orderCode);
+                        }}
+                      >
+                        <Headphones size={15} />
+                        Preciso de ajuda com este pedido
+                      </button>
+                    )}
                     {ord.receiptUrl && (
                       <a
                         href={ord.receiptUrl}

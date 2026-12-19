@@ -585,6 +585,7 @@ export function Footer() {
           <div>
             <div className="footer-col__title">Atendimento</div>
             <div className="footer-links">
+              <a href="/suporte">Central de suporte · abrir chamado</a>
               <a href="#duvidas">Perguntas Frequentes</a>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                 <Mail size={14} /> {STORE_CONFIG.email}
