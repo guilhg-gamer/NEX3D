@@ -76,9 +76,8 @@ export const FILAMENT_COLORS: Record<string, FilamentColor> = {
 };
 
 export const CATEGORIES: { id: CategoryId; label: string; shortLabel: string; countLabel: string }[] = [
-  { id: 'todos', label: 'Toda a Coleção', shortLabel: 'Todos', countLabel: '05' },
+  { id: 'todos', label: 'Toda a Coleção', shortLabel: 'Todos', countLabel: '04' },
   { id: 'chaveiros', label: 'Chaveiros Articulados', shortLabel: 'Chaveiros', countLabel: '04' },
-  { id: 'colecionaveis', label: 'Arte & Colecionáveis', shortLabel: 'Arte 3D', countLabel: '01' },
 ];
 
 export const PRODUCTS: Product[] = [
@@ -250,62 +249,6 @@ export const PRODUCTS: Product[] = [
       },
     ],
   },
-  {
-    id: 'kinetic-fox-articulated',
-    sku: 'NX-ART-007',
-    slug: 'raposa-articulada-kinetic-fox',
-    name: 'KINETIC FOX Articulada',
-    subtitle: 'Escultura geométrica articulada print-in-place com detalhes NEX Blue',
-    category: 'colecionaveis',
-    categoryLabel: 'Arte & Colecionáveis',
-    badge: 'Articulado',
-    price: 149.9,
-    image: '/images/prod-kinetic.webp',
-    model3d: '/models/kinetic-fox.glb',
-    material: 'PLA+ Matte',
-    layerHeight: '0.12mm',
-    printTimeHours: 10,
-    leadTimeDays: '2 dias úteis',
-    rating: 5.0,
-    reviewCount: 54,
-    featuredRank: 5,
-    isNew: true,
-    description:
-      'Impressa em uma única operação multi-filamento com 18 articulações internas integradas (print-in-place), a KINETIC FOX une design origami futurista, movimento fluido antiestresse e presença marcante para estantes, estúdios criativos e setups.',
-    highlights: [
-      '18 pontos de articulação de alta tolerância sem parafusos ou cola',
-      'Impressão multi-cor nativa com frisos estruturais em Azul NEX3D',
-      'Equilíbrio preciso que permite diversas poses estáticas',
-      'Presente sofisticado pronto em caixa minimalista',
-    ],
-    colors: [
-      FILAMENT_COLORS.obsidian,
-      FILAMENT_COLORS.porcelain,
-      FILAMENT_COLORS.nexBlue,
-      FILAMENT_COLORS.titanium,
-    ],
-    sizes: [
-      { id: 'P', label: 'Desk Pet (15 cm)', dimensions: '150 × 60 × 115 mm', priceDelta: -30, weightGrams: 140 },
-      { id: 'M', label: 'Colecionador (21 cm)', dimensions: '210 × 82 × 160 mm', priceDelta: 0, weightGrams: 265 },
-      { id: 'G', label: 'Edição Display (28 cm)', dimensions: '280 × 110 × 215 mm', priceDelta: 65, weightGrams: 460 },
-    ],
-    finishes: [
-      {
-        id: 'standard',
-        label: 'Multi-Cor 0.12mm',
-        layerHeight: '0.12mm',
-        description: 'Facetas nítidas e articulações soltas de fábrica',
-        priceDelta: 0,
-      },
-      {
-        id: 'ultra',
-        label: 'Colecionador 0.08mm',
-        layerHeight: '0.08 mm',
-        description: 'Máxima definição em cada dobra geométrica',
-        priceDelta: 30,
-      },
-    ],
-  },
 ];
 
 export const MATERIAL_SPECS: MaterialSpecCard[] = [
@@ -377,11 +320,11 @@ export const CUSTOMER_REVIEWS: CustomerReview[] = [
     id: 'rev-3',
     author: 'Lucas Andrade',
     city: 'São Luís, MA',
-    productName: 'KINETIC FOX Articulada',
+    productName: 'Chaveiro Cachorrinho Articulado',
     rating: 5,
     date: 'Há 2 semanas',
     comment:
-      'As articulações da raposa vieram super soltinhas e os detalhes em azul NEX3D deixaram minha mesa outro nível. Entrega rápida aqui na Cohama!',
+      'O cachorrinho e a foca ficaram muito fofos e bem acabados nas patinhas e olhinhos. Entrega rápida aqui na Cohama e ainda peguei o desconto no Pix!',
     verified: true,
   },
 ];

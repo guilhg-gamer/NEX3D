@@ -166,7 +166,13 @@ export function BestSellersRail({ products, onOpenProduct, onQuickAdd }: BestSel
 /* ==========================================================================
    Compre por categoria — atalhos visuais grandes para o toque
    ========================================================================== */
-const CATEGORY_TILES: { id: CategoryId; label: string; hint: string; image: string }[] = [
+const CATEGORY_TILES: {
+  id: CategoryId | 'sob-medida';
+  label: string;
+  hint: string;
+  image: string;
+  customBadge?: string;
+}[] = [
   {
     id: 'chaveiros',
     label: 'Chaveiros Articulados',
@@ -174,10 +180,11 @@ const CATEGORY_TILES: { id: CategoryId; label: string; hint: string; image: stri
     image: '/images/prod-chaveiro-gatinho.webp',
   },
   {
-    id: 'colecionaveis',
-    label: 'Arte & Colecionáveis',
-    hint: 'Esculturas articuladas print-in-place',
-    image: '/images/prod-kinetic.webp',
+    id: 'sob-medida',
+    label: 'Peça Sob Medida (.STL)',
+    hint: 'Envie sua ideia ou arquivo 3D para orçamento',
+    image: '/images/lab-process.webp',
+    customBadge: 'Sob demanda',
   },
 ];
 
@@ -202,7 +209,7 @@ export function CategoryTiles({ products, onSelectCategory }: CategoryTilesProps
 
         <div className="category-tiles category-tiles--two">
           {CATEGORY_TILES.map((tile, idx) => {
-            const count = products.filter((p) => p.category === tile.id).length;
+            const count = tile.id === 'sob-medida' ? 0 : products.filter((p) => p.category === tile.id).length;
             return (
               <button
                 key={tile.id}
@@ -213,13 +220,17 @@ export function CategoryTiles({ products, onSelectCategory }: CategoryTilesProps
                 onClick={(e) => {
                   spawnGlassRipple(e);
                   hapticTap(10);
-                  onSelectCategory(tile.id);
+                  if (tile.id === 'sob-medida') {
+                    document.getElementById('sob-medida')?.scrollIntoView({ behavior: 'smooth' });
+                  } else {
+                    onSelectCategory(tile.id);
+                  }
                 }}
               >
                 <img src={tile.image} alt="" loading="lazy" decoding="async" />
                 <span className="category-tile__shade" aria-hidden="true" />
                 <span className="category-tile__count">
-                  {String(count).padStart(2, '0')} {count === 1 ? 'peça' : 'peças'}
+                  {tile.customBadge ?? `${String(count).padStart(2, '0')} ${count === 1 ? 'peça' : 'peças'}`}
                 </span>
                 <span className="category-tile__text">
                   <strong>{tile.label}</strong>
