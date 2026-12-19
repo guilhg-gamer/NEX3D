@@ -19,7 +19,7 @@ import { STORE_CONFIG } from '../data/storeConfig';
 import { hapticTap, spawnGlassRipple } from '../hooks/useAndroidUX';
 import type { FilamentColor, Product } from '../types';
 import { formatBRL, getPixPrice } from '../utils/format';
-import { HeroArt } from './HeroArt';
+import { HeroPrint } from './HeroPrint';
 
 interface HeroProps {
   featuredProduct: Product;
@@ -81,10 +81,10 @@ export function Hero({
 
   return (
     <>
-      {/* 1. ABERTURA — ESCULTURA DE LUZ IMPRESSA CAMADA POR CAMADA */}
+      {/* 1. ABERTURA — O SÍMBOLO DA NEX3D SENDO IMPRESSO CAMADA POR CAMADA */}
       <section id="topo" className="hero">
-        <div className="hero__media" aria-hidden="true">
-          <HeroArt />
+        <div className="hero__media">
+          <HeroPrint />
         </div>
 
         <div className="container hero__inner">
