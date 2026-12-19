@@ -99,9 +99,6 @@ export function Header({
           >
             Orçar 3D
           </a>
-          <a href="/#materiais" onClick={homeAnchor('#materiais')} className="floating-nav__link">
-            Materiais
-          </a>
         </nav>
 
         <div className="floating-actions">

@@ -12,7 +12,6 @@ import {
 } from './components/ConversionSections';
 import { Header } from './components/Header';
 import { Hero } from './components/Hero';
-import { MaterialsAndLab } from './components/MaterialsAndLab';
 import { PaymentSuccessPage } from './components/PaymentSuccessPage';
 import { ProductCard } from './components/ProductCard';
 import { ProductModal } from './components/ProductModal';
@@ -271,9 +270,7 @@ export function App() {
   function handleSelectCategory(id: CategoryId) {
     setCategory(id);
     setMaterialFilter('todos');
-    window.requestAnimationFrame(() => {
-      document.getElementById('catalogo')?.scrollIntoView({ behavior: 'smooth' });
-    });
+    openCatalogPage();
   }
 
   function toggleWishlist(productId: string) {
@@ -774,6 +771,7 @@ export function App() {
         />
 
         <BestSellersRail
+          onSeeAll={openCatalogPage}
           products={bestSellers}
           onOpenProduct={(p) => setActiveProduct({ product: p, color: p.colors[0] })}
           onQuickAdd={quickAddProduct}
@@ -781,34 +779,8 @@ export function App() {
 
         <CategoryTiles products={PRODUCTS} onSelectCategory={handleSelectCategory} />
 
-        {/* Catálogo Principal */}
-        <section id="catalogo" className="section">
-          <div className="container">
-            <div className="section-header section-header--split">
-              <div>
-                <span className="mono-eyebrow">
-                  <span className="mono-eyebrow-dot" />
-                  COLEÇÃO AUTORAL NEX3D
-                </span>
-                <h2 className="section-heading" style={{ marginTop: 8 }}>
-                  Peças prontas para configurar <em>em sua cor.</em>
-                </h2>
-              </div>
-              <p className="section-subtitle">
-                Toque nos círculos de filamento para escolher a cor direto no card ou abra a ficha
-                técnica para selecionar escala e acabamento.
-              </p>
-            </div>
-
-            {catalogBrowser}
-          </div>
-        </section>
-
         {/* Como funciona */}
         <HowItWorks />
-
-        {/* Laboratório & Engenharia de Materiais */}
-        <MaterialsAndLab />
 
         {/* Avaliações & FAQ */}
         <ReviewsAndFaq />

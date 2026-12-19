@@ -349,12 +349,6 @@ export const FAQ_ITEMS: FaqItem[] = [
       'No momento vendemos e entregamos exclusivamente em São Luís — MA, com opção de retirada combinada ou entrega rápida na Ilha via motoboy com embalagem protegida. Envios para outras cidades do Brasil serão liberados em breve!',
   },
   {
-    id: 'faq-4',
-    question: 'Qual material escolher para o meu pedido?',
-    answer:
-      'Para decoração, luminárias e colecionáveis internos, o plástico PLA+ Matte tem o melhor visual fosco. Para suportes de celular, fones ou peças de uso diário, indicamos PETG ou PETG-CF (fibra de carbono). Para esculturas cheias de detalhes, vá de Resina 8K.',
-  },
-  {
     id: 'faq-5',
     question: 'Como funcionam os descontos no Pix e parcelamento?',
     answer:

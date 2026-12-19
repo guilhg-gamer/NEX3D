@@ -1,13 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowDown,
   ArrowRight,
   Check,
-  CreditCard,
   Flame,
   Layers,
   MapPin,
-  Palette,
   QrCode,
   ShoppingBag,
   Sparkles,
@@ -188,14 +185,8 @@ export function Hero({
 
             <h2 className="launch-title">{featuredProduct.name}</h2>
 
-            <div className="launch-pill">
-              <span className="launch-pill__dot" aria-hidden="true" />
-              RECÉM-SAÍDA DA IMPRESSORA · {featuredProduct.layerHeight}
-            </div>
-
             <p className="launch-desc">
-              {featuredProduct.subtitle}. {featuredProduct.highlights[0]} — produzido camada por
-              camada em {featuredProduct.material} com acabamento NEX3D.
+              {featuredProduct.subtitle}.
             </p>
 
             <div className="launch-price-row">
@@ -236,11 +227,6 @@ export function Hero({
                 Ver detalhes &amp; 3D
               </button>
             </div>
-
-            <a href="#catalogo" className="launch-scroll-cue">
-              <ArrowDown size={14} />
-              <span>Logo abaixo: os mais vendidos, categorias e o catálogo completo.</span>
-            </a>
           </div>
 
           <div
@@ -282,7 +268,7 @@ export function Hero({
         </div>
       </section>
 
-      {/* 3. FAIXA CINÉTICA + GARANTIAS */}
+      {/* 3. FAIXA CINÉTICA */}
       <div className="marquee-strip" aria-hidden="true" ref={marqueeRef}>
         <div className="marquee-strip__track">
           {[...MARQUEE_ITEMS, ...MARQUEE_ITEMS].map((item, idx) => (
@@ -294,48 +280,6 @@ export function Hero({
         </div>
       </div>
 
-      <div className="trust-strip">
-        <div className="container trust-strip__grid">
-          <div className="trust-item liquid-glass-tile" data-reveal="" style={revealDelay(0)}>
-            <span className="trust-item__icon trust-item__icon--green">
-              <QrCode size={19} />
-            </span>
-            <div>
-              <div className="trust-item__title">
-                {Math.round(STORE_CONFIG.pixDiscountRate * 100)}% OFF no Pix
-              </div>
-              <div className="trust-item__desc">Desconto automático</div>
-            </div>
-          </div>
-          <div className="trust-item liquid-glass-tile" data-reveal="" style={revealDelay(70)}>
-            <span className="trust-item__icon">
-              <CreditCard size={19} />
-            </span>
-            <div>
-              <div className="trust-item__title">Até {STORE_CONFIG.maxInstallments}x sem juros</div>
-              <div className="trust-item__desc">Crédito ou débito</div>
-            </div>
-          </div>
-          <div className="trust-item liquid-glass-tile" data-reveal="" style={revealDelay(140)}>
-            <span className="trust-item__icon">
-              <Truck size={19} />
-            </span>
-            <div>
-              <div className="trust-item__title">Entrega na Ilha</div>
-              <div className="trust-item__desc">Motoboy ou retirada</div>
-            </div>
-          </div>
-          <div className="trust-item liquid-glass-tile" data-reveal="" style={revealDelay(210)}>
-            <span className="trust-item__icon">
-              <Palette size={19} />
-            </span>
-            <div>
-              <div className="trust-item__title">Do seu jeito</div>
-              <div className="trust-item__desc">Cor, tamanho e acabamento</div>
-            </div>
-          </div>
-        </div>
-      </div>
     </>
   );
 }

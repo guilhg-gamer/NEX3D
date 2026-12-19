@@ -1485,3 +1485,11 @@
     gap: 4px;
   }
 }
+
+/* botão 'Ver catálogo completo' abaixo dos mais pedidos */
+.rail-see-all {
+  display: flex;
+  justify-content: center;
+  margin-top: 22px;
+}
+

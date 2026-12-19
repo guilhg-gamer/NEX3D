@@ -577,9 +577,8 @@ export function Footer() {
           <div>
             <div className="footer-col__title">Loja</div>
             <div className="footer-links">
-              <a href="#catalogo">Toda a Coleção</a>
+              <a href="/catalogo">Toda a Coleção</a>
               <a href={STORE_CONFIG.instagramDmUrl} target="_blank" rel="noopener noreferrer">Orçamento sob medida (DM)</a>
-              <a href="#materiais">Engenharia de Materiais</a>
               <a href="#avaliacoes">Avaliações de Clientes</a>
             </div>
           </div>

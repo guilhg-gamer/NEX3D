@@ -30,12 +30,14 @@ export function getDiscountPercent(product: Product): number | null {
    Mais vendidos — trilho com swipe nativo no Android e setas no PC
    ========================================================================== */
 interface BestSellersRailProps {
+  /** abre a página do catálogo completo */
+  onSeeAll?: () => void;
   products: Product[];
   onOpenProduct: (product: Product) => void;
   onQuickAdd: (product: Product, color: FilamentColor) => void;
 }
 
-export function BestSellersRail({ products, onOpenProduct, onQuickAdd }: BestSellersRailProps) {
+export function BestSellersRail({ products, onOpenProduct, onQuickAdd, onSeeAll }: BestSellersRailProps) {
   const railRef = useRef<HTMLDivElement>(null);
   const [addedId, setAddedId] = useState<string | null>(null);
   const [edge, setEdge] = useState<{ start: boolean; end: boolean }>({ start: true, end: false });
@@ -159,6 +161,22 @@ export function BestSellersRail({ products, onOpenProduct, onQuickAdd }: BestSel
           <span className="rail-track__spacer" aria-hidden="true" />
         </div>
       </div>
+      {onSeeAll && (
+        <div className="container rail-see-all">
+          <button
+            type="button"
+            className="btn btn--ghost-dark ripple-host"
+            onClick={(e) => {
+              spawnGlassRipple(e);
+              hapticTap(8);
+              onSeeAll();
+            }}
+          >
+            Ver catálogo completo
+            <ArrowRight size={16} />
+          </button>
+        </div>
+      )}
     </section>
   );
 }
