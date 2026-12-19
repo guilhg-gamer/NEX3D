@@ -42,12 +42,9 @@
   pointer-events: none;
 }
 
-/* ---- Abertura: o símbolo NEX3D impresso camada por camada ----
-   Linha do tempo: mesa acende 0,2 s · impressão 0,6–3,0 s (40 camadas) ·
-   brilho 3,0 s · depois flutua. Tudo transform/opacity/clip-path (GPU). */
+/* O cabeçote e a peça usam as mesmas coordenadas da marca. */
 .hero-stage {
-  --print-start: 0.6s;
-  --print-dur: 2.4s;
+  --tool: clamp(39px, 12vw, 58px);
   --print-w: min(80vw, 390px);
   position: absolute;
   inset: 0;
@@ -137,14 +134,20 @@
 .hero-print__float {
   position: absolute;
   inset: 0;
-  animation: heroFloat 7s ease-in-out 3.2s infinite;
+}
+
+.hero-stage[data-print="done"] .hero-print__float {
+  animation: heroFloat 7s ease-in-out .6s infinite;
 }
 
 .hero-print__body {
   position: absolute;
   inset: 0;
-  clip-path: inset(100% -4% -4% -4%);
-  animation: heroPrint var(--print-dur) steps(40, end) var(--print-start) forwards;
+  clip-path: inset(100% 0 0);
+}
+
+.hero-stage[data-print="done"] .hero-print__body {
+  clip-path: none;
   filter: drop-shadow(0 24px 40px rgba(0, 60, 200, 0.45));
 }
 
@@ -176,7 +179,10 @@
     transparent 2px 4px
   );
   opacity: 0.9;
-  animation: heroLayersSettle 1.2s ease 3s forwards;
+}
+
+.hero-stage[data-print="done"] .hero-print__layers {
+  animation: heroLayersSettle 1.2s ease forwards;
 }
 
 .hero-print__glare {
@@ -184,62 +190,70 @@
   background-size: 260% 100%;
   background-position: 120% 0;
   opacity: 0;
-  animation: heroGlare 1.3s var(--ease-out) 3s;
 }
 
-/* cabeçote: laser na borda da camada + bico indo e voltando */
+.hero-stage[data-print="done"] .hero-print__glare {
+  animation: heroGlare 1.3s var(--ease-out);
+}
+
+.hero-print__guide {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  opacity: .13;
+  filter: saturate(.7);
+}
+
+.hero-stage[data-print="done"] .hero-print__guide { visibility: hidden; }
+
 .hero-print__head {
   position: absolute;
   inset: 0;
-  transform: translateY(0);
-  animation:
-    heroHead var(--print-dur) steps(40, end) var(--print-start) forwards,
-    heroHeadOut 0.45s ease calc(var(--print-start) + var(--print-dur)) forwards;
   opacity: 0;
+  transition: opacity .2s ease, translate .36s ease-in;
 }
 
-.hero-print__laser {
+.hero-stage[data-print="active"] .hero-print__head { opacity: 1; }
+.hero-stage[data-print="done"] .hero-print__head { translate: 0 -18%; }
+
+.hero-print__head::before {
+  content: '';
   position: absolute;
-  left: -6%;
-  right: -6%;
-  bottom: 0;
-  height: 2px;
-  background: linear-gradient(90deg, transparent, #8fd8ff 12%, #ffffff 50%, #8fd8ff 88%, transparent);
-  box-shadow: 0 0 12px 2px rgba(0, 174, 255, 0.75), 0 0 34px 6px rgba(0, 102, 255, 0.4);
+  left: -20%;
+  right: -20%;
+  bottom: calc(var(--tool) * .64);
+  height: 8px;
+  background: linear-gradient(#6584a3, #203349 25%, #09111e 60%, #37506c);
+  mask-image: linear-gradient(90deg, transparent, black 18% 82%, transparent);
 }
 
 .hero-print__sweep {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  inset: auto 0 0;
   height: 0;
-  animation: heroSweep 0.26s ease-in-out infinite alternate;
+}
+
+.hero-print__tool {
+  width: var(--tool);
+  position: absolute;
+  bottom: -2px;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 3px 4px #0008);
 }
 
 .hero-print__nozzle {
   position: absolute;
-  left: 0;
-  bottom: -5px;
-  width: 10px;
-  height: 10px;
-  margin-left: -5px;
+  bottom: -3px;
+  left: -3px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
-  background: #ffffff;
-  box-shadow: 0 0 10px 3px #8fd8ff, 0 0 26px 8px rgba(0, 174, 255, 0.7);
+  background: white;
+  box-shadow: 0 0 5px 2px #67edff, 0 0 17px 6px #008cff;
+  opacity: 0;
 }
 
-.hero-print__nozzle::before {
-  /* feixe de luz do bico */
-  content: '';
-  position: absolute;
-  left: 50%;
-  bottom: 8px;
-  width: 2px;
-  height: 46px;
-  margin-left: -1px;
-  background: linear-gradient(0deg, rgba(143, 216, 255, 0.9), transparent);
-}
+.hero-print__sweep[data-hot="true"] .hero-print__nozzle { opacity: 1; }
 
 /* faíscas em volta da mesa (só PC) */
 .hero-spark {
@@ -280,19 +294,6 @@
 
 @keyframes heroFade { to { opacity: 1; } }
 @keyframes heroPlateIn { to { opacity: 1; transform: scale(1); } }
-@keyframes heroPrint { to { clip-path: inset(-4% -4% -4% -4%); } }
-@keyframes heroHead {
-  from { transform: translateY(0); opacity: 1; }
-  to { transform: translateY(-100%); opacity: 1; }
-}
-@keyframes heroHeadOut {
-  from { opacity: 1; }
-  to { opacity: 0; transform: translateY(-104%); }
-}
-@keyframes heroSweep {
-  from { transform: translateX(4%); }
-  to { transform: translateX(96%); }
-}
 @keyframes heroLayersSettle { to { opacity: 0.38; } }
 @keyframes heroGlare {
   0% { opacity: 1; background-position: 120% 0; }
@@ -497,24 +498,14 @@
 }
 
 /* principal */
-/* "Mais vendidos" pegando fogo no botão inteiro: fundo em brasa que corre, línguas de
-   fogo lambendo a borda de cima e brasas subindo por toda a largura.
-   Tudo transform/opacity (as línguas e brasas) + um degradê pequeno que corre. */
 .hero-cta--solid {
   color: #ffffff;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0) 48%),
-    linear-gradient(100deg, #e8300a 0%, #ff5a14 22%, #ff8a1e 45%, #ff4a10 68%, #e8300a 85%, #ff7a18 100%);
-  background-size: 100% 100%, 220% 100%;
-  background-position: 0 0, 0% 0;
-  border: 1px solid rgba(255, 200, 130, 0.65);
-  text-shadow: 0 1px 2px rgba(120, 20, 0, 0.45);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.5),
-    inset 0 -6px 14px rgba(150, 20, 0, 0.45),
-    0 14px 36px -10px rgba(255, 80, 10, 0.9),
-    0 0 0 4px rgba(255, 120, 30, 0.14);
-  animation: fogoFundo 2.8s linear infinite;
+  overflow: visible;
+  background: linear-gradient(180deg, #ff8129, #df420b 24%, #ba2e08 100%);
+  border: 1px solid #ff9949;
+  text-shadow: 0 1px 2px #842000;
+  box-shadow: inset 0 1px 1px #ffdf89, 0 -4px 22px -6px #ff630aa6,
+    0 9px 24px -10px #f0440a99;
 }
 
 .hero-cta--solid .hero-cta__icon--fogo {
@@ -530,137 +521,19 @@
   z-index: 1;
 }
 
-.hero-fogo__icone {
-  transform-origin: 50% 90%;
-  animation: fogoChama 0.8s ease-in-out infinite alternate;
-}
-
-/* camada de fogo: cobre o botão e sobe acima dele */
 .hero-fogo {
   position: absolute;
-  inset: 0;
-  z-index: 0;
+  bottom: calc(100% - 2px);
+  left: 2%;
+  width: 96%;
+  height: clamp(26px, 7.5vw, 32px);
   pointer-events: none;
-}
-
-.hero-fogo::before {
-  /* brasa contínua na borda de cima, ligando as chamas */
-  content: '';
-  position: absolute;
-  left: 4%;
-  right: 4%;
-  top: -7px;
-  height: 14px;
-  border-radius: 50%;
-  background: radial-gradient(50% 50% at 50% 60%, rgba(255, 210, 110, 0.85), rgba(255, 110, 20, 0.45) 55%, transparent 100%);
-  animation: fogoBrilho 1.3s ease-in-out infinite alternate;
-}
-
-@keyframes fogoBrilho {
-  from { opacity: 0.6; transform: scaleY(0.8); }
-  to { opacity: 1; transform: scaleY(1.15); }
-}
-
-.hero-fogo__lingua {
-  position: absolute;
-  bottom: calc(100% - 14px);
-  left: calc(3% + var(--i) * 8.5%);
-  width: 26px;
-  height: 30px;
-  margin-left: -13px;
-  border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
-  background: radial-gradient(60% 70% at 50% 75%, #fff3b0 0%, #ffc23a 30%, #ff6a14 62%, rgba(255, 60, 10, 0) 100%);
-  transform-origin: 50% 100%;
-  opacity: 0.92;
-  animation: fogoLingua calc(0.7s + (var(--i) * 0.07s)) ease-in-out infinite alternate;
-  animation-delay: calc(var(--i) * -0.23s);
-}
-
-.hero-fogo__lingua:nth-child(even) {
-  width: 20px;
-  height: 22px;
-  margin-left: -10px;
-}
-
-.hero-fogo__brasa {
-  position: absolute;
-  bottom: 70%;
-  left: calc(8% + var(--i) * 13%);
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: #fff1c2;
-  box-shadow: 0 0 8px 3px rgba(255, 150, 40, 0.95), 0 0 14px 4px rgba(255, 90, 20, 0.5);
-  opacity: 0;
-  animation: fogoBrasa calc(1.3s + (var(--i) * 0.11s)) ease-out infinite;
-  animation-delay: calc(var(--i) * -0.37s);
-}
-
-.hero-fogo__brasa:nth-child(odd) { --dx: -8px; }
-.hero-fogo__brasa:nth-child(even) { --dx: 9px; width: 4px; height: 4px; }
-
-@keyframes fogoFundo {
-  to { background-position: 0 0, -220% 0; }
-}
-
-@keyframes fogoLingua {
-  0% { transform: scale(0.75, 0.7) rotate(-6deg); opacity: 0.75; }
-  50% { transform: scale(1, 1.15) rotate(4deg); opacity: 1; }
-  100% { transform: scale(0.85, 1.35) rotate(-3deg); opacity: 0.85; }
-}
-
-@keyframes fogoChama {
-  0% { transform: scale(1) rotate(-5deg); }
-  50% { transform: scale(1.1, 1.18) rotate(3deg); }
-  100% { transform: scale(0.95, 1.05) rotate(-2deg); }
-}
-
-@keyframes fogoBrasa {
-  0% { opacity: 0; transform: translate3d(0, 6px, 0) scale(1); }
-  15% { opacity: 1; }
-  100% { opacity: 0; transform: translate3d(var(--dx, 0), -52px, 0) scale(0.4); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hero-cta--solid,
-  .hero-fogo__lingua,
-  .hero-fogo__icone,
-  .hero-fogo__brasa { animation: none; }
+  filter: drop-shadow(0 -1px 3px #ff650a40);
 }
 
 .hero-cta--solid .hero-cta__go {
   background: rgba(255, 255, 255, 0.2);
   border: 1px solid rgba(255, 255, 255, 0.35);
-}
-
-/* brilho que atravessa o botão principal (3 vezes no toque, contínuo no PC) */
-/* o botão não recorta (as brasas sobem por cima dele); o brilho corre dentro do próprio pseudo */
-.hero-cta--solid {
-  overflow: visible;
-}
-
-.hero-cta--solid::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  background: linear-gradient(100deg, transparent 40%, rgba(255, 255, 255, 0.42) 50%, transparent 60%) no-repeat;
-  background-size: 300% 100%;
-  background-position: 150% 0;
-  animation: ctaShine 3.6s var(--ease-smooth) 3.4s infinite;
-  pointer-events: none;
-}
-
-@media (hover: none) {
-  .hero-cta--solid::after {
-    animation-iteration-count: 3;
-  }
-}
-
-@keyframes ctaShine {
-  0% { background-position: 150% 0; }
-  35%, 100% { background-position: -50% 0; }
 }
 
 /* secundário: vidro escuro com borda em degradê */

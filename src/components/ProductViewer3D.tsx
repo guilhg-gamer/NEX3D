@@ -42,6 +42,7 @@ export function ProductViewer3D({
 }: ProductViewer3DProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
+  const wakeRef = useRef<(() => void) | null>(null);
   const initialCamRef = useRef<THREE.Vector3>(new THREE.Vector3(0.75, 0.35, 3.05));
 
   const [loading, setLoading] = useState(true);
@@ -51,6 +52,7 @@ export function ProductViewer3D({
   useEffect(() => {
     if (controlsRef.current) {
       controlsRef.current.autoRotate = autoRotate;
+      wakeRef.current?.();
     }
   }, [autoRotate]);
 
@@ -61,7 +63,6 @@ export function ProductViewer3D({
     let disposed = false;
     let rafId = 0;
     let renderer: THREE.WebGLRenderer | null = null;
-    let pmrem: THREE.PMREMGenerator | null = null;
     let envRT: THREE.WebGLRenderTarget | null = null;
     let loadedRoot: THREE.Object3D | null = null;
 
@@ -95,9 +96,11 @@ export function ProductViewer3D({
     const scene = new THREE.Scene();
 
     // Ambiente procedural leve (0 KB de HDRI) para dourado metálico e argolas prateadas brilharem
-    pmrem = new THREE.PMREMGenerator(renderer);
+    const pmrem = new THREE.PMREMGenerator(renderer);
     const roomEnv = new RoomEnvironment();
-    envRT = pmrem.fromScene(roomEnv, 0.04);
+    envRT = pmrem.fromScene(roomEnv, 0.04, 0.1, 100, { size: isCoarse ? 128 : 256 });
+    // A textura final fica em envRT. Os buffers temporários já podem ser liberados.
+    pmrem.dispose();
     scene.environment = envRT.texture;
     scene.environmentIntensity = 0.68;
     roomEnv.dispose();
@@ -180,12 +183,36 @@ export function ProductViewer3D({
     controls.update();
     controlsRef.current = controls;
 
-    // Pausa o loop quando a aba está oculta para economizar bateria no Android
-    let needsRender = true;
-    const onControlChange = () => {
-      needsRender = true;
+    // Renderiza apenas quando há movimento visível ou uma mudança na cena.
+    let visible = false;
+    let previous = 0;
+    const wake = () => {
+      if (!disposed && visible && !document.hidden && loadedRoot && !rafId) {
+        rafId = requestAnimationFrame(animate);
+      }
     };
-    controls.addEventListener('change', onControlChange);
+    function animate(now: number) {
+      rafId = 0;
+      const delta = previous ? Math.min((now - previous) / 1000, 0.05) : 1 / 60;
+      previous = now;
+      const moved = controls.update(delta);
+      renderer?.render(scene, camera);
+      if (moved || controls.autoRotate) wake();
+    }
+    function syncVisibility() {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+      previous = 0;
+      wake();
+    }
+    const viewport = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      syncVisibility();
+    });
+    viewport.observe(host);
+    document.addEventListener('visibilitychange', syncVisibility);
+    controls.addEventListener('change', wake);
+    wakeRef.current = wake;
 
     const loader = new GLTFLoader();
     loader.load(
@@ -217,7 +244,7 @@ export function ProductViewer3D({
         controls.target.set(0, targetY, 0);
         controls.update();
         scene.add(loadedRoot);
-        needsRender = true;
+        wake();
         setLoading(false);
       },
       undefined,
@@ -228,34 +255,30 @@ export function ProductViewer3D({
       }
     );
 
+    let lastWidth = width, lastHeight = height;
     const ro = new ResizeObserver(() => {
       if (!host || !renderer) return;
       const w = Math.max(host.clientWidth, 1);
       const h = Math.max(host.clientHeight, 1);
+      if (w === lastWidth && h === lastHeight) return;
+      lastWidth = w;
+      lastHeight = h;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h, false);
-      needsRender = true;
+      wake();
     });
     ro.observe(host);
 
-    const animate = () => {
-      if (disposed) return;
-      rafId = requestAnimationFrame(animate);
-      if (document.hidden) return;
-      const moved = controls.update();
-      if (moved || controls.autoRotate || needsRender) {
-        needsRender = false;
-        renderer?.render(scene, camera);
-      }
-    };
-    animate();
 
     return () => {
       disposed = true;
       cancelAnimationFrame(rafId);
       ro.disconnect();
-      controls.removeEventListener('change', onControlChange);
+      wakeRef.current = null;
+      viewport.disconnect();
+      document.removeEventListener('visibilitychange', syncVisibility);
+      controls.removeEventListener('change', wake);
       controls.dispose();
       controlsRef.current = null;
       if (loadedRoot) {
@@ -284,7 +307,6 @@ export function ProductViewer3D({
       outerRingGeo.dispose();
       outerRingMat.dispose();
       envRT?.dispose();
-      pmrem?.dispose();
       if (renderer) {
         renderer.dispose();
         renderer.domElement.remove();

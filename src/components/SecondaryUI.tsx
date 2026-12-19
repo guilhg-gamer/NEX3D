@@ -420,6 +420,9 @@ export function MobileBottomNav({
     if (typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 960px)').matches) {
       return;
     }
+    // Na vitrine atual o catálogo fica em rota própria. Sem âncora, não há
+    // mudança de aba por rolagem nem motivo para agendar callbacks por quadro.
+    if (!document.getElementById('catalogo')) return;
     let catalogTop = Infinity;
     let ticking = false;
 

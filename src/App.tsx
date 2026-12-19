@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, ChevronDown, Loader2, SlidersHorizontal } from 'lucide-react';
-import { AccountPage, type AccountRoute } from './components/AccountPage';
+import type { AccountRoute } from './components/AccountPage';
 import { CatalogPage } from './components/CatalogPage';
 import { CartDrawer } from './components/CartDrawer';
 import {
@@ -12,7 +12,6 @@ import {
 } from './components/ConversionSections';
 import { Header } from './components/Header';
 import { Hero } from './components/Hero';
-import { PaymentSuccessPage } from './components/PaymentSuccessPage';
 import { ProductCard } from './components/ProductCard';
 import { ProductModal } from './components/ProductModal';
 import {
@@ -22,10 +21,7 @@ import {
   SearchModal,
   WishlistModal,
 } from './components/SecondaryUI';
-import {
-  TransparentCheckoutPage,
-  type TransparentCheckoutSummary,
-} from './components/TransparentCheckoutPage';
+import type { TransparentCheckoutSummary } from './components/TransparentCheckoutPage';
 import { CATEGORIES, PRODUCTS } from './data/products';
 import { useAnimatedPresence } from './hooks/useAnimatedPresence';
 import { useGlobalScrollReveal } from './hooks/useAndroidUX';
@@ -40,7 +36,10 @@ import type {
   ProductSize,
 } from './types';
 
-// Central de suporte: pacote separado, só carrega quando o cliente abre /suporte
+// A vitrine não precisa baixar nem executar os fluxos de conta e pagamento.
+const AccountPage = lazy(() => import('./components/AccountPage').then(m => ({ default: m.AccountPage })));
+const PaymentSuccessPage = lazy(() => import('./components/PaymentSuccessPage').then(m => ({ default: m.PaymentSuccessPage })));
+const TransparentCheckoutPage = lazy(() => import('./components/TransparentCheckoutPage').then(m => ({ default: m.TransparentCheckoutPage })));
 const SupportPage = lazy(() => import('./support/SupportPage'));
 
 type SortOption = 'featured' | 'price-asc' | 'price-desc' | 'newest';
@@ -609,6 +608,13 @@ export function App() {
         <span className="ambient-orb ambient-orb--3" />
       </div>
 
+      <Suspense fallback={
+        <div className="account-page" role="status" aria-label="Carregando página">
+          <main className="container account-page__main" style={{ justifyContent: 'center' }}>
+            <Loader2 size={26} className="spin" color="#00AEFF" />
+          </main>
+        </div>
+      }>
       {route === '/pagamento' ? (
         !authChecked || !user ? (
           <div className="account-page">
@@ -652,15 +658,6 @@ export function App() {
           />
         )
       ) : route === '/suporte' ? (
-        <Suspense
-          fallback={
-            <div className="account-page">
-              <main className="container account-page__main" style={{ justifyContent: 'center' }}>
-                <Loader2 size={26} className="spin" color="#00AEFF" />
-              </main>
-            </div>
-          }
-        >
           <SupportPage
             user={user}
             authChecked={authChecked}
@@ -677,7 +674,6 @@ export function App() {
             }}
             onNotify={notify}
           />
-        </Suspense>
       ) : route === '/pagamento-concluido' ? (
         <PaymentSuccessPage
           user={user}
@@ -849,6 +845,8 @@ export function App() {
       <WelcomeCoupon enabled={route === '/'} onNotify={notify} />
         </>
       )}
+
+      </Suspense>
 
       {toastPresence.rendered && (
         <div
