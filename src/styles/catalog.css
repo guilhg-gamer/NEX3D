@@ -1329,6 +1329,7 @@
 
 .viewer3d__ctrl-btn:active {
   transform: scale(0.92);
+}
 
 /* ==========================================================================
    Página do catálogo (/catalogo)
