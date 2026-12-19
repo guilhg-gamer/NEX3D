@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, ChevronDown, Loader2, SlidersHorizontal } from 'lucide-react';
 import { AccountPage, type AccountRoute } from './components/AccountPage';
+import { CatalogPage } from './components/CatalogPage';
 import { CartDrawer } from './components/CartDrawer';
 import {
   BestSellersRail,
@@ -76,11 +77,12 @@ function loadStorage<T>(key: string, fallback: T): T {
   }
 }
 
-type AppRoute = '/' | AccountRoute | '/pagamento' | '/pagamento-concluido' | '/suporte';
+type AppRoute = '/' | '/catalogo' | AccountRoute | '/pagamento' | '/pagamento-concluido' | '/suporte';
 
 function readInitialRoute(): AppRoute {
-  const path = window.location.pathname;
+  const path = window.location.pathname.replace(/\/+$/, '') || '/';
   if (
+    path === '/catalogo' ||
     path === '/criar-conta' ||
     path === '/entrar' ||
     path === '/minha-conta' ||
@@ -437,7 +439,46 @@ export function App() {
     }
   }, [route, authChecked, user, setPostAuthCheckoutFlag]);
 
+  // Volta para a página inicial e rola até a seção pedida (espera a home montar)
+  const goHomeTo = useCallback(
+    (anchor: string) => {
+      navigateTo('/');
+      if (anchor === '#topo') return;
+      // a seção pode demorar alguns quadros para existir (partes carregadas sob demanda)
+      let tries = 0;
+      const seek = () => {
+        const el = document.querySelector(anchor);
+        if (el) {
+          // espera a home assentar dois quadros; se a rolagem suave for cancelada, pula direto
+          window.setTimeout(() => {
+            el.scrollIntoView({ behavior: 'smooth' });
+            window.setTimeout(() => {
+              if (window.scrollY < 40 && el.getBoundingClientRect().top > 200) {
+                el.scrollIntoView();
+              }
+            }, 700);
+          }, 120);
+        } else if (tries++ < 40) {
+          window.setTimeout(seek, 50);
+        }
+      };
+      window.setTimeout(seek, 60);
+    },
+    [navigateTo]
+  );
+
+  const openCatalogPage = useCallback(() => navigateTo('/catalogo'), [navigateTo]);
+
   function handleMobileNav(anchor: string) {
+    if (anchor === '#catalogo') {
+      if (route === '/catalogo') window.scrollTo({ top: 0, behavior: 'smooth' });
+      else openCatalogPage();
+      return;
+    }
+    if (route === '/catalogo') {
+      goHomeTo(anchor);
+      return;
+    }
     const el = document.querySelector(anchor);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth' });
@@ -456,6 +497,118 @@ export function App() {
       total: subtotal,
     };
   }, [checkoutSummary, cart, user?.cep]);
+
+  // Filtros + grade do catálogo: usados na home (#catalogo) e na página /catalogo
+  const catalogBrowser = (
+    <>
+    <div className="catalog-controls">
+      <div className="category-rail" role="tablist" aria-label="Categorias de produtos">
+        {CATEGORIES.map((cat) => {
+          const active = category === cat.id;
+          return (
+            <button
+              key={cat.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              className={`cat-pill ${active ? 'cat-pill--active' : ''}`}
+              onClick={() => setCategory(cat.id)}
+            >
+              <span>{cat.label}</span>
+              <span className="cat-pill__count">{cat.countLabel}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="catalog-filters-right">
+        <span
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+            fontSize: '0.78rem',
+            color: 'var(--ink-muted)',
+          }}
+        >
+          <SlidersHorizontal size={14} />
+        </span>
+        <span className="select-wrap">
+          <select
+            className="filter-select"
+            value={materialFilter}
+            onChange={(e) => setMaterialFilter(e.target.value as MaterialCode | 'todos')}
+            aria-label="Filtrar por material"
+          >
+            <option value="todos">Todos os Materiais</option>
+            <option value="PLA+ Matte">PLA+ Matte</option>
+            <option value="PLA Silk">PLA Silk (Dourado)</option>
+          </select>
+          <ChevronDown size={14} className="select-wrap__icon" aria-hidden="true" />
+        </span>
+
+        <span className="select-wrap">
+          <select
+            className="filter-select"
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as SortOption)}
+            aria-label="Ordenar coleção"
+          >
+            <option value="featured">Destaques</option>
+            <option value="price-asc">Menor Preço</option>
+            <option value="price-desc">Maior Preço</option>
+            <option value="newest">Lançamentos</option>
+          </select>
+          <ChevronDown size={14} className="select-wrap__icon" aria-hidden="true" />
+        </span>
+      </div>
+    </div>
+
+    {filteredProducts.length === 0 ? (
+      <div
+        style={{
+          textAlign: 'center',
+          padding: '56px 20px',
+          background: 'var(--bg-surface)',
+          borderRadius: 'var(--radius-xl)',
+          border: '1px solid var(--border-subtle)',
+        }}
+      >
+        <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.15rem' }}>
+          Nenhuma peça nesta combinação de filtros
+        </h3>
+        <p style={{ fontSize: '0.88rem', color: 'var(--ink-muted)', marginTop: 6 }}>
+          Limpe o filtro de material ou explore toda a coleção NEX3D.
+        </p>
+        <button
+          type="button"
+          className="btn btn--primary btn--sm"
+          style={{ marginTop: 16 }}
+          onClick={() => {
+            setCategory('todos');
+            setMaterialFilter('todos');
+          }}
+        >
+          Mostrar Todas as Peças
+        </button>
+      </div>
+    ) : (
+      <div className="product-grid">
+        {filteredProducts.map((product, idx) => (
+          <ProductCard
+            key={product.id}
+            product={product}
+            index={idx}
+            isWishlisted={wishlist.includes(product.id)}
+            onToggleWishlist={toggleWishlist}
+            onOpenDetails={(p, color) => setActiveProduct({ product: p, color })}
+            onQuickAdd={quickAddProduct}
+          />
+        ))}
+      </div>
+    )}
+    </>
+  );
 
   return (
     <>
@@ -543,7 +696,7 @@ export function App() {
             setCart([]);
           }}
         />
-      ) : route !== '/' ? (
+      ) : route !== '/' && route !== '/catalogo' ? (
         <AccountPage
           route={route}
           user={user}
@@ -604,8 +757,20 @@ export function App() {
           setResumeOrderCode(null);
           navigateTo(user ? '/minha-conta' : '/entrar');
         }}
+        onOpenCatalog={openCatalogPage}
+        onGoHome={goHomeTo}
+        onCatalogPage={route === '/catalogo'}
       />
 
+      {route === '/catalogo' ? (
+        <CatalogPage
+          total={PRODUCTS.length}
+          shown={filteredProducts.length}
+          onBack={() => goHomeTo('#topo')}
+        >
+          {catalogBrowser}
+        </CatalogPage>
+      ) : (
       <main>
         <Hero
           featuredProduct={PRODUCTS[0]}
@@ -642,112 +807,7 @@ export function App() {
               </p>
             </div>
 
-            <div className="catalog-controls">
-              <div className="category-rail" role="tablist" aria-label="Categorias de produtos">
-                {CATEGORIES.map((cat) => {
-                  const active = category === cat.id;
-                  return (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      className={`cat-pill ${active ? 'cat-pill--active' : ''}`}
-                      onClick={() => setCategory(cat.id)}
-                    >
-                      <span>{cat.label}</span>
-                      <span className="cat-pill__count">{cat.countLabel}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="catalog-filters-right">
-                <span
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    fontSize: '0.78rem',
-                    color: 'var(--ink-muted)',
-                  }}
-                >
-                  <SlidersHorizontal size={14} />
-                </span>
-                <span className="select-wrap">
-                  <select
-                    className="filter-select"
-                    value={materialFilter}
-                    onChange={(e) => setMaterialFilter(e.target.value as MaterialCode | 'todos')}
-                    aria-label="Filtrar por material"
-                  >
-                    <option value="todos">Todos os Materiais</option>
-                    <option value="PLA+ Matte">PLA+ Matte</option>
-                    <option value="PLA Silk">PLA Silk (Dourado)</option>
-                  </select>
-                  <ChevronDown size={14} className="select-wrap__icon" aria-hidden="true" />
-                </span>
-
-                <span className="select-wrap">
-                  <select
-                    className="filter-select"
-                    value={sortBy}
-                    onChange={(e) => setSortBy(e.target.value as SortOption)}
-                    aria-label="Ordenar coleção"
-                  >
-                    <option value="featured">Destaques</option>
-                    <option value="price-asc">Menor Preço</option>
-                    <option value="price-desc">Maior Preço</option>
-                    <option value="newest">Lançamentos</option>
-                  </select>
-                  <ChevronDown size={14} className="select-wrap__icon" aria-hidden="true" />
-                </span>
-              </div>
-            </div>
-
-            {filteredProducts.length === 0 ? (
-              <div
-                style={{
-                  textAlign: 'center',
-                  padding: '56px 20px',
-                  background: 'var(--bg-surface)',
-                  borderRadius: 'var(--radius-xl)',
-                  border: '1px solid var(--border-subtle)',
-                }}
-              >
-                <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.15rem' }}>
-                  Nenhuma peça nesta combinação de filtros
-                </h3>
-                <p style={{ fontSize: '0.88rem', color: 'var(--ink-muted)', marginTop: 6 }}>
-                  Limpe o filtro de material ou explore toda a coleção NEX3D.
-                </p>
-                <button
-                  type="button"
-                  className="btn btn--primary btn--sm"
-                  style={{ marginTop: 16 }}
-                  onClick={() => {
-                    setCategory('todos');
-                    setMaterialFilter('todos');
-                  }}
-                >
-                  Mostrar Todas as Peças
-                </button>
-              </div>
-            ) : (
-              <div className="product-grid">
-                {filteredProducts.map((product, idx) => (
-                  <ProductCard
-                    key={product.id}
-                    product={product}
-                    index={idx}
-                    isWishlisted={wishlist.includes(product.id)}
-                    onToggleWishlist={toggleWishlist}
-                    onOpenDetails={(p, color) => setActiveProduct({ product: p, color })}
-                    onQuickAdd={quickAddProduct}
-                  />
-                ))}
-              </div>
-            )}
+            {catalogBrowser}
           </div>
         </section>
 
@@ -766,11 +826,14 @@ export function App() {
         {/* Chamada final: sob medida + Instagram */}
         <FinalCta mosaicImages={PRODUCTS.slice(0, 4).map((p) => p.image)} />
       </main>
+      )}
 
       <Footer />
 
       {/* Navegação Inferior Nativa Android */}
       <MobileBottomNav
+        key={route === '/catalogo' ? 'dock-catalogo' : 'dock-home'}
+        initialTab={route === '/catalogo' ? 'loja' : 'inicio'}
         spyEnabled={route === '/'}
         spyKey={`${route}-${category}-${materialFilter}`}
         cartCount={cartCount}

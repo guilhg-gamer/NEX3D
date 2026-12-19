@@ -395,7 +395,10 @@ export function MobileBottomNav({
   onNavigate,
   onOpenCart,
   onOpenAuth,
+  initialTab = 'inicio',
 }: {
+  /** aba acesa ao montar (na página do catálogo, "Loja") */
+  initialTab?: MobileTab;
   /** liga o destaque automático da aba conforme a rolagem (só na home) */
   spyEnabled: boolean;
   /** muda quando o conteúdo da home muda de altura (filtros), para medir de novo */
@@ -409,7 +412,7 @@ export function MobileBottomNav({
   const cartPulsing = usePulseOnChange(cartCount);
   // O estado da aba mora aqui dentro: ao rolar, só o dock redesenha
   // (antes era estado do App e a página inteira re-renderizava no meio da rolagem).
-  const [activeTab, setActiveTab] = useState<MobileTab>('inicio');
+  const [activeTab, setActiveTab] = useState<MobileTab>(initialTab);
 
   // Destaque automático da aba ativa (rAF + posições em cache)
   useEffect(() => {

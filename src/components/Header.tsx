@@ -11,6 +11,12 @@ interface HeaderProps {
   onOpenSearch: () => void;
   onOpenWishlist: () => void;
   onOpenAuth: () => void;
+  /** abre a página só com o catálogo (/catalogo) */
+  onOpenCatalog: () => void;
+  /** volta para a página inicial e rola até a âncora (ex.: '#materiais') */
+  onGoHome: (anchor: string) => void;
+  /** está na página do catálogo: as âncoras da home precisam voltar para ela */
+  onCatalogPage?: boolean;
 }
 
 export function Header({
@@ -21,11 +27,31 @@ export function Header({
   onOpenSearch,
   onOpenWishlist,
   onOpenAuth,
+  onOpenCatalog,
+  onGoHome,
+  onCatalogPage = false,
 }: HeaderProps) {
   const cartPulsing = usePulseOnChange(cartCount);
   const wishPulsing = usePulseOnChange(wishlistCount);
   const progressBarRef = useScrollProgressBar();
   const firstName = user ? user.name.split(' ')[0] : null;
+
+  // cliques normais trocam de página sem recarregar; Ctrl/⌘+clique segue o link de verdade
+  const plainClick = (e: React.MouseEvent) =>
+    e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey;
+
+  const openCatalog = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!plainClick(e)) return;
+    e.preventDefault();
+    hapticTap(8);
+    onOpenCatalog();
+  };
+
+  const homeAnchor = (anchor: string) => (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!onCatalogPage || !plainClick(e)) return;
+    e.preventDefault();
+    onGoHome(anchor);
+  };
 
   return (
     <header className="floating-header-wrap">
@@ -37,7 +63,7 @@ export function Header({
           aria-hidden="true"
         />
 
-        <a href="#topo" className="floating-brand" aria-label="NEX3D — Página inicial">
+        <a href="/#topo" onClick={homeAnchor('#topo')} className="floating-brand" aria-label="NEX3D — Página inicial">
           <img
             src="/assets/brand/nex3d-tile.png"
             alt=""
@@ -52,16 +78,21 @@ export function Header({
         </a>
 
         <nav className="floating-nav" aria-label="Navegação principal">
-          <a href="#mais-vendidos" className="floating-nav__link">
+          <a href="/#mais-vendidos" onClick={homeAnchor('#mais-vendidos')} className="floating-nav__link">
             Mais vendidos
           </a>
-          <a href="#catalogo" className="floating-nav__link">
+          <a
+            href="/catalogo"
+            onClick={openCatalog}
+            className={`floating-nav__link ${onCatalogPage ? 'floating-nav__link--active' : ''}`}
+            aria-current={onCatalogPage ? 'page' : undefined}
+          >
             Catálogo
           </a>
-          <a href="#sob-medida" className="floating-nav__link">
+          <a href="/#sob-medida" onClick={homeAnchor('#sob-medida')} className="floating-nav__link">
             Orçar 3D
           </a>
-          <a href="#materiais" className="floating-nav__link">
+          <a href="/#materiais" onClick={homeAnchor('#materiais')} className="floating-nav__link">
             Materiais
           </a>
         </nav>
@@ -127,7 +158,7 @@ export function Header({
             <span className="floating-bag-btn__count">{cartCount}</span>
           </button>
 
-          <a href="#catalogo" className="floating-menu-btn floating-menu-btn--desktop">
+          <a href="/catalogo" onClick={openCatalog} className="floating-menu-btn floating-menu-btn--desktop">
             Catálogo
           </a>
         </div>
