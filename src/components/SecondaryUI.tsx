@@ -202,7 +202,7 @@ export function SearchModal({
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Buscar luminária, suporte carbono, resina 8K..."
+              placeholder="Buscar chaveiro, guaxinim, gatinho, cachorrinho, foca, raposa..."
               style={{
                 width: '100%',
                 border: 'none',

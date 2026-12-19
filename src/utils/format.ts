@@ -12,7 +12,8 @@ export function getPixPrice(value: number): number {
 }
 
 export function getInstallmentText(value: number): string {
-  const count = STORE_CONFIG.maxInstallments;
+  const count = Math.max(1, Math.min(STORE_CONFIG.maxInstallments, Math.floor(value / 5) || 1));
+  if (count <= 1) return 'à vista no cartão ou débito';
   const installment = value / count;
   return `ou ${count}x de ${formatBRL(installment)} sem juros`;
 }

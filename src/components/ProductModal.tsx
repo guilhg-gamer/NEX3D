@@ -1,9 +1,23 @@
-import { useEffect, useState } from 'react';
-import { Check, Clock, Heart, Layers, ShoppingBag, Star, Weight, X } from 'lucide-react';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import {
+  Box,
+  Check,
+  Clock,
+  Heart,
+  Image as ImageIcon,
+  Layers,
+  Loader2,
+  ShoppingBag,
+  Star,
+  Weight,
+  X,
+} from 'lucide-react';
 import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
 import { hapticTap, useSwipeDownToClose } from '../hooks/useAndroidUX';
 import type { FilamentColor, PrintFinishOption, Product, ProductSize } from '../types';
 import { formatBRL, getInstallmentText, getPixPrice } from '../utils/format';
+
+const ProductViewer3D = lazy(() => import('./ProductViewer3D'));
 
 interface ProductModalProps {
   product: Product | null;
@@ -35,6 +49,7 @@ export function ProductModal({
   const [selectedSize, setSelectedSize] = useState<ProductSize | null>(null);
   const [selectedFinish, setSelectedFinish] = useState<PrintFinishOption | null>(null);
   const [quantity, setQuantity] = useState(1);
+  const [viewMode, setViewMode] = useState<'photo' | '3d'>('photo');
 
   useEffect(() => {
     if (!product) return;
@@ -43,6 +58,7 @@ export function ProductModal({
     setSelectedSize(product.sizes[1] ?? product.sizes[0]);
     setSelectedFinish(product.finishes[0]);
     setQuantity(1);
+    setViewMode('photo');
   }, [product, initialColor]);
 
   useEffect(() => {
@@ -62,7 +78,7 @@ export function ProductModal({
   if (!rendered || !active || !selectedColor || !selectedSize || !selectedFinish) return null;
 
   const unitPrice = Math.max(
-    39.9,
+    1,
     active.price + selectedSize.priceDelta + selectedFinish.priceDelta
   );
   const totalPrice = unitPrice * quantity;
@@ -119,7 +135,55 @@ export function ProductModal({
           <div className="pdp-grid">
             <div>
               <div className="pdp-image-box">
-                <img src={active.image} alt={active.name} />
+                {viewMode === '3d' && active.model3d ? (
+                  <Suspense
+                    fallback={
+                      <div className="viewer3d__overlay">
+                        <Loader2 size={26} className="spin" color="#00AEFF" />
+                        <span>Carregando visualizador 3D...</span>
+                      </div>
+                    }
+                  >
+                    <ProductViewer3D
+                      modelUrl={active.model3d}
+                      productName={active.name}
+                      onFallbackToPhoto={() => setViewMode('photo')}
+                    />
+                  </Suspense>
+                ) : (
+                  <img src={active.image} alt={active.name} decoding="async" />
+                )}
+
+                {active.model3d && (
+                  <div className="pdp-view-toggle" role="tablist" aria-label="Modo de visualização">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={viewMode === 'photo'}
+                      className={`pdp-view-toggle__btn ${viewMode === 'photo' ? 'pdp-view-toggle__btn--active' : ''}`}
+                      onClick={() => {
+                        hapticTap(7);
+                        setViewMode('photo');
+                      }}
+                    >
+                      <ImageIcon size={13} />
+                      Foto real
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={viewMode === '3d'}
+                      className={`pdp-view-toggle__btn ${viewMode === '3d' ? 'pdp-view-toggle__btn--active' : ''}`}
+                      onClick={() => {
+                        hapticTap(10);
+                        setViewMode('3d');
+                      }}
+                    >
+                      <Box size={13} />
+                      Ver em 3D
+                    </button>
+                  </div>
+                )}
               </div>
 
               <div className="pdp-specs-grid">
@@ -257,7 +321,13 @@ export function ProductModal({
                 <div style={{ fontSize: '0.8rem', fontWeight: 600, marginBottom: 8 }}>
                   Resolução de Impressão
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: active.finishes.length === 1 ? '1fr' : '1fr 1fr',
+                    gap: 8,
+                  }}
+                >
                   {active.finishes.map((fin) => {
                     const isSelected = fin.id === selectedFinish.id;
                     return (

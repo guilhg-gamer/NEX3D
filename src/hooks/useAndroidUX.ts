@@ -18,6 +18,7 @@ export function installZoomLock() {
     window.addEventListener(
       'wheel',
       (e: WheelEvent) => {
+        if ((e.target as HTMLElement | null)?.closest('.viewer3d')) return;
         if (e.ctrlKey || e.metaKey) {
           e.preventDefault();
         }
@@ -53,6 +54,7 @@ export function installZoomLock() {
   // Para manter a rolagem com 1 dedo 100% nativa (sem travar no JS), só ativamos o listener
   // não-passivo de touchmove enquanto houver 2+ dedos simultâneos na tela.
   const blockPinchMove = (e: TouchEvent) => {
+    if ((e.target as HTMLElement | null)?.closest('.viewer3d')) return;
     if (e.touches.length > 1) {
       e.preventDefault();
     }
@@ -61,6 +63,7 @@ export function installZoomLock() {
   document.addEventListener(
     'touchstart',
     (e: TouchEvent) => {
+      if ((e.target as HTMLElement | null)?.closest('.viewer3d')) return;
       if (e.touches.length > 1 && !pinchListenerActive) {
         pinchListenerActive = true;
         document.addEventListener('touchmove', blockPinchMove, { passive: false });

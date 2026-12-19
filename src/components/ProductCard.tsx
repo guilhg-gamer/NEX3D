@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Clock, Eye, Heart, Plus, ShoppingBag, Star } from 'lucide-react';
+import { Box, Check, Clock, Eye, Heart, Plus, ShoppingBag, Star } from 'lucide-react';
 import { hapticTap, spawnGlassRipple } from '../hooks/useAndroidUX';
 import type { FilamentColor, Product } from '../types';
 import { formatBRL, getInstallmentText, getPixPrice } from '../utils/format';
@@ -92,6 +92,13 @@ export function ProductCard({
         </div>
 
         {discount && <span className="discount-chip discount-chip--card">-{discount}%</span>}
+
+        {product.model3d && (
+          <span className="product-badge-3d" aria-hidden="true">
+            <Box size={11} />
+            3D
+          </span>
+        )}
 
         <div className="product-card__quick-desktop">
           <button

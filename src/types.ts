@@ -1,11 +1,12 @@
 export type CategoryId =
   | 'todos'
+  | 'chaveiros'
+  | 'colecionaveis'
   | 'decoracao'
   | 'setup'
-  | 'colecionaveis'
   | 'utilitarios';
 
-export type MaterialCode = 'PLA+ Matte' | 'PETG Técnico' | 'PETG-CF' | 'Resina 8K';
+export type MaterialCode = 'PLA+ Matte' | 'PLA Silk' | 'PETG Técnico' | 'PETG-CF' | 'Resina 8K';
 
 export interface FilamentColor {
   id: string;
@@ -43,6 +44,7 @@ export interface Product {
   price: number;
   compareAtPrice?: number;
   image: string;
+  model3d?: string;
   material: MaterialCode;
   layerHeight: string;
   printTimeHours: number;

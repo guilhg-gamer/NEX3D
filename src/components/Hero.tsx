@@ -192,9 +192,8 @@ export function Hero({
             </div>
 
             <p className="launch-desc">
-              {featuredProduct.subtitle}. Produzida camada por camada em{' '}
-              {featuredProduct.material} de acabamento fosco mineral, com base pesada antiderrapante
-              e cabo têxtil bivolt.
+              {featuredProduct.subtitle}. {featuredProduct.highlights[0]} — produzido camada por
+              camada em {featuredProduct.material} com acabamento NEX3D.
             </p>
 
             <div className="launch-price-row">
@@ -232,7 +231,7 @@ export function Hero({
                   onSelectFeatured(featuredProduct);
                 }}
               >
-                Ver detalhes & cores
+                Ver detalhes &amp; 3D
               </button>
             </div>
 
@@ -261,8 +260,8 @@ export function Hero({
             aria-label={`Abrir detalhes de ${featuredProduct.name}`}
           >
             <img
-              src="/images/launch-spotlight.webp"
-              alt="Luminária Escultural AURA 01 acesa em estúdio escuro NEX3D"
+              src={featuredProduct.image}
+              alt={`${featuredProduct.name} em estúdio escuro NEX3D`}
               loading="lazy"
               decoding="async"
             />
@@ -274,7 +273,7 @@ export function Hero({
               </span>
               <span className="hud-chip hud-chip--desktop">
                 <Layers size={13} />
-                LED 2700K INCLUSO
+                {featuredProduct.model3d ? 'VISUALIZAÇÃO 3D INTERATIVA' : featuredProduct.material.toUpperCase()}
               </span>
             </div>
           </div>

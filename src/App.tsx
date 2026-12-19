@@ -95,7 +95,11 @@ function readInitialRoute(): AppRoute {
 
 export function App() {
   const [route, setRoute] = useState<AppRoute>(() => readInitialRoute());
-  const [cart, setCart] = useState<CartItem[]>(() => loadStorage<CartItem[]>(CART_STORAGE_KEY, []));
+  const [cart, setCart] = useState<CartItem[]>(() => {
+    const saved = loadStorage<CartItem[]>(CART_STORAGE_KEY, []);
+    const validIds = new Set(PRODUCTS.map((p) => p.id));
+    return saved.filter((item) => item.isCustomQuote || validIds.has(item.productId));
+  });
   const [wishlist, setWishlist] = useState<string[]>(() =>
     loadStorage<string[]>(WISHLIST_STORAGE_KEY, [])
   );
@@ -290,7 +294,7 @@ export function App() {
     finish: PrintFinishOption,
     quantity: number
   ) {
-    const unitPrice = Math.max(39.9, product.price + size.priceDelta + finish.priceDelta);
+    const unitPrice = Math.max(1, product.price + size.priceDelta + finish.priceDelta);
     const cartKey = `${product.id}__${color.id}__${size.id}__${finish.id}`;
 
     setCart((prev) => {
@@ -679,9 +683,7 @@ export function App() {
                   >
                     <option value="todos">Todos os Materiais</option>
                     <option value="PLA+ Matte">PLA+ Matte</option>
-                    <option value="PETG Técnico">PETG Técnico</option>
-                    <option value="PETG-CF">PETG-CF Carbono</option>
-                    <option value="Resina 8K">Resina 8K</option>
+                    <option value="PLA Silk">PLA Silk (Dourado)</option>
                   </select>
                   <ChevronDown size={14} className="select-wrap__icon" aria-hidden="true" />
                 </span>
@@ -762,7 +764,7 @@ export function App() {
         <ReviewsAndFaq />
 
         {/* Chamada final: sob medida + Instagram */}
-        <FinalCta mosaicImages={PRODUCTS.slice(1, 5).map((p) => p.image)} />
+        <FinalCta mosaicImages={PRODUCTS.slice(0, 4).map((p) => p.image)} />
       </main>
 
       <Footer />

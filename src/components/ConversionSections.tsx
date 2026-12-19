@@ -167,10 +167,18 @@ export function BestSellersRail({ products, onOpenProduct, onQuickAdd }: BestSel
    Compre por categoria — atalhos visuais grandes para o toque
    ========================================================================== */
 const CATEGORY_TILES: { id: CategoryId; label: string; hint: string; image: string }[] = [
-  { id: 'decoracao', label: 'Decoração & Luz', hint: 'Luminárias, vasos e cachepôs', image: '/images/prod-lamp.webp' },
-  { id: 'setup', label: 'Setup & Mesa', hint: 'Suportes e organizadores', image: '/images/prod-dock.webp' },
-  { id: 'colecionaveis', label: 'Arte 3D', hint: 'Esculturas e articulados', image: '/images/prod-kinetic.webp' },
-  { id: 'utilitarios', label: 'Utilitários', hint: 'Bandejas e EDC', image: '/images/prod-tray.webp' },
+  {
+    id: 'chaveiros',
+    label: 'Chaveiros Articulados',
+    hint: 'Guaxinim, gatinho dourado, cachorrinho e foca',
+    image: '/images/prod-chaveiro-gatinho.webp',
+  },
+  {
+    id: 'colecionaveis',
+    label: 'Arte & Colecionáveis',
+    hint: 'Esculturas articuladas print-in-place',
+    image: '/images/prod-kinetic.webp',
+  },
 ];
 
 interface CategoryTilesProps {
@@ -192,7 +200,7 @@ export function CategoryTiles({ products, onSelectCategory }: CategoryTilesProps
           </h2>
         </div>
 
-        <div className="category-tiles">
+        <div className="category-tiles category-tiles--two">
           {CATEGORY_TILES.map((tile, idx) => {
             const count = products.filter((p) => p.category === tile.id).length;
             return (
