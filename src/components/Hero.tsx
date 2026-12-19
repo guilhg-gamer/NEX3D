@@ -113,8 +113,16 @@ export function Hero({
                   hapticTap(10);
                 }}
               >
-                <span className="hero-cta__icon">
-                  <Flame size={17} strokeWidth={2.3} />
+                <span className="hero-fogo" aria-hidden="true">
+                  {Array.from({ length: 12 }, (_, i) => (
+                    <span key={`l${i}`} className="hero-fogo__lingua" style={{ '--i': i } as React.CSSProperties} />
+                  ))}
+                  {Array.from({ length: 7 }, (_, i) => (
+                    <span key={`b${i}`} className="hero-fogo__brasa" style={{ '--i': i } as React.CSSProperties} />
+                  ))}
+                </span>
+                <span className="hero-cta__icon hero-cta__icon--fogo" aria-hidden="true">
+                  <Flame size={18} strokeWidth={2.4} className="hero-fogo__icone" />
                 </span>
                 <span className="hero-cta__label">Ver os mais vendidos</span>
                 <span className="hero-cta__go">

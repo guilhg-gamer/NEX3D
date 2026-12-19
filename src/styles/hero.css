@@ -497,23 +497,135 @@
 }
 
 /* principal */
+/* "Mais vendidos" pegando fogo no botão inteiro: fundo em brasa que corre, línguas de
+   fogo lambendo a borda de cima e brasas subindo por toda a largura.
+   Tudo transform/opacity (as línguas e brasas) + um degradê pequeno que corre. */
 .hero-cta--solid {
   color: #ffffff;
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 46%),
-    linear-gradient(110deg, #0a5cff 0%, #0077ff 45%, #00aeff 100%);
-  border: 1px solid rgba(160, 215, 255, 0.55);
+    linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0) 48%),
+    linear-gradient(100deg, #e8300a 0%, #ff5a14 22%, #ff8a1e 45%, #ff4a10 68%, #e8300a 85%, #ff7a18 100%);
+  background-size: 100% 100%, 220% 100%;
+  background-position: 0 0, 0% 0;
+  border: 1px solid rgba(255, 200, 130, 0.65);
+  text-shadow: 0 1px 2px rgba(120, 20, 0, 0.45);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.45),
-    inset 0 -4px 10px rgba(0, 30, 130, 0.35),
-    0 16px 36px -12px rgba(0, 110, 255, 0.85),
-    0 0 0 4px rgba(0, 140, 255, 0.12);
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 -6px 14px rgba(150, 20, 0, 0.45),
+    0 14px 36px -10px rgba(255, 80, 10, 0.9),
+    0 0 0 4px rgba(255, 120, 30, 0.14);
+  animation: fogoFundo 2.8s linear infinite;
 }
 
-.hero-cta--solid .hero-cta__icon {
+.hero-cta--solid .hero-cta__icon--fogo {
   background: #ffffff;
-  color: #0a5cff;
-  box-shadow: 0 6px 14px -6px rgba(0, 30, 120, 0.6);
+  color: #ff4d0d;
+  box-shadow: 0 6px 16px -6px rgba(150, 20, 0, 0.7);
+}
+
+.hero-cta--solid .hero-cta__icon,
+.hero-cta--solid .hero-cta__label,
+.hero-cta--solid .hero-cta__go {
+  position: relative;
+  z-index: 1;
+}
+
+.hero-fogo__icone {
+  transform-origin: 50% 90%;
+  animation: fogoChama 0.8s ease-in-out infinite alternate;
+}
+
+/* camada de fogo: cobre o botão e sobe acima dele */
+.hero-fogo {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.hero-fogo::before {
+  /* brasa contínua na borda de cima, ligando as chamas */
+  content: '';
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  top: -7px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(50% 50% at 50% 60%, rgba(255, 210, 110, 0.85), rgba(255, 110, 20, 0.45) 55%, transparent 100%);
+  animation: fogoBrilho 1.3s ease-in-out infinite alternate;
+}
+
+@keyframes fogoBrilho {
+  from { opacity: 0.6; transform: scaleY(0.8); }
+  to { opacity: 1; transform: scaleY(1.15); }
+}
+
+.hero-fogo__lingua {
+  position: absolute;
+  bottom: calc(100% - 14px);
+  left: calc(3% + var(--i) * 8.5%);
+  width: 26px;
+  height: 30px;
+  margin-left: -13px;
+  border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
+  background: radial-gradient(60% 70% at 50% 75%, #fff3b0 0%, #ffc23a 30%, #ff6a14 62%, rgba(255, 60, 10, 0) 100%);
+  transform-origin: 50% 100%;
+  opacity: 0.92;
+  animation: fogoLingua calc(0.7s + (var(--i) * 0.07s)) ease-in-out infinite alternate;
+  animation-delay: calc(var(--i) * -0.23s);
+}
+
+.hero-fogo__lingua:nth-child(even) {
+  width: 20px;
+  height: 22px;
+  margin-left: -10px;
+}
+
+.hero-fogo__brasa {
+  position: absolute;
+  bottom: 70%;
+  left: calc(8% + var(--i) * 13%);
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #fff1c2;
+  box-shadow: 0 0 8px 3px rgba(255, 150, 40, 0.95), 0 0 14px 4px rgba(255, 90, 20, 0.5);
+  opacity: 0;
+  animation: fogoBrasa calc(1.3s + (var(--i) * 0.11s)) ease-out infinite;
+  animation-delay: calc(var(--i) * -0.37s);
+}
+
+.hero-fogo__brasa:nth-child(odd) { --dx: -8px; }
+.hero-fogo__brasa:nth-child(even) { --dx: 9px; width: 4px; height: 4px; }
+
+@keyframes fogoFundo {
+  to { background-position: 0 0, -220% 0; }
+}
+
+@keyframes fogoLingua {
+  0% { transform: scale(0.75, 0.7) rotate(-6deg); opacity: 0.75; }
+  50% { transform: scale(1, 1.15) rotate(4deg); opacity: 1; }
+  100% { transform: scale(0.85, 1.35) rotate(-3deg); opacity: 0.85; }
+}
+
+@keyframes fogoChama {
+  0% { transform: scale(1) rotate(-5deg); }
+  50% { transform: scale(1.1, 1.18) rotate(3deg); }
+  100% { transform: scale(0.95, 1.05) rotate(-2deg); }
+}
+
+@keyframes fogoBrasa {
+  0% { opacity: 0; transform: translate3d(0, 6px, 0) scale(1); }
+  15% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(var(--dx, 0), -52px, 0) scale(0.4); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-cta--solid,
+  .hero-fogo__lingua,
+  .hero-fogo__icone,
+  .hero-fogo__brasa { animation: none; }
 }
 
 .hero-cta--solid .hero-cta__go {
@@ -522,14 +634,20 @@
 }
 
 /* brilho que atravessa o botão principal (3 vezes no toque, contínuo no PC) */
+/* o botão não recorta (as brasas sobem por cima dele); o brilho corre dentro do próprio pseudo */
+.hero-cta--solid {
+  overflow: visible;
+}
+
 .hero-cta--solid::after {
   content: '';
   position: absolute;
   inset: 0;
   z-index: -1;
-  width: 45%;
-  background: linear-gradient(100deg, transparent 0%, rgba(255, 255, 255, 0.42) 50%, transparent 100%);
-  transform: translateX(-160%) skewX(-20deg);
+  border-radius: inherit;
+  background: linear-gradient(100deg, transparent 40%, rgba(255, 255, 255, 0.42) 50%, transparent 60%) no-repeat;
+  background-size: 300% 100%;
+  background-position: 150% 0;
   animation: ctaShine 3.6s var(--ease-smooth) 3.4s infinite;
   pointer-events: none;
 }
@@ -541,8 +659,8 @@
 }
 
 @keyframes ctaShine {
-  0% { transform: translateX(-160%) skewX(-20deg); }
-  35%, 100% { transform: translateX(330%) skewX(-20deg); }
+  0% { background-position: 150% 0; }
+  35%, 100% { background-position: -50% 0; }
 }
 
 /* secundário: vidro escuro com borda em degradê */
@@ -580,10 +698,10 @@
   .hero-cta--solid:hover {
     filter: brightness(1.08);
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.45),
-      inset 0 -4px 10px rgba(0, 30, 130, 0.35),
-      0 22px 46px -14px rgba(0, 120, 255, 0.95),
-      0 0 0 5px rgba(0, 140, 255, 0.18);
+      inset 0 1px 0 rgba(255, 255, 255, 0.5),
+      inset 0 -6px 14px rgba(150, 20, 0, 0.45),
+      0 22px 46px -12px rgba(255, 90, 10, 1),
+      0 0 0 5px rgba(255, 120, 30, 0.2);
   }
   .hero-cta--glass:hover {
     box-shadow:
