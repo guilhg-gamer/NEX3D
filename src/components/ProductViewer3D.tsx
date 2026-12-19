@@ -32,7 +32,7 @@ function createSoftShadowTexture(): THREE.CanvasTexture {
 
 /**
  * Visualizador 3D interativo carregado sob demanda (React.lazy).
- * Só baixa Three.js e o arquivo .glb (~75–250 KB) quando o cliente toca em "Ver em 3D",
+ * Só baixa Three.js e o arquivo .glb (~470 KB com texturas WebP e camadas FDM) quando o cliente toca em "Ver em 3D",
  * mantendo a abertura da loja com 0 KB extras no PC e no Android.
  */
 export function ProductViewer3D({
@@ -85,7 +85,7 @@ export function ProductViewer3D({
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isCoarse ? 1.5 : 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
+    renderer.toneMappingExposure = 0.90;
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
     renderer.domElement.style.display = 'block';
@@ -99,6 +99,7 @@ export function ProductViewer3D({
     const roomEnv = new RoomEnvironment();
     envRT = pmrem.fromScene(roomEnv, 0.04);
     scene.environment = envRT.texture;
+    scene.environmentIntensity = 0.68;
     roomEnv.dispose();
 
     const width = Math.max(host.clientWidth, 1);
@@ -107,20 +108,24 @@ export function ProductViewer3D({
     camera.position.copy(initialCamRef.current);
     renderer.setSize(width, height, false);
 
-    // Iluminação de estúdio NEX3D (chave neutra + preenchimento suave + recorte ciano)
-    const hemi = new THREE.HemisphereLight(0xf4f8ff, 0x101c36, 0.95);
+    // Iluminação de estúdio NEX3D com luz rasante para evidenciar as camadas 3D (frente, lateral e verso PEI)
+    const hemi = new THREE.HemisphereLight(0xf6f9ff, 0x162036, 0.60);
     scene.add(hemi);
 
-    const key = new THREE.DirectionalLight(0xfffaf0, 1.55);
-    key.position.set(-2.4, 3.6, 3.2);
+    const key = new THREE.DirectionalLight(0xfffaf2, 1.32);
+    key.position.set(-3.2, 2.2, 2.1);
     scene.add(key);
 
-    const fill = new THREE.DirectionalLight(0xdbeafe, 0.65);
-    fill.position.set(2.8, 1.2, 2.2);
+    const fill = new THREE.DirectionalLight(0xeef5ff, 0.52);
+    fill.position.set(2.9, 1.0, 2.2);
     scene.add(fill);
 
-    const rim = new THREE.DirectionalLight(0x00aeff, 1.35);
-    rim.position.set(2.2, 2.4, -3.4);
+    const backFill = new THREE.DirectionalLight(0xf8fafc, 0.92);
+    backFill.position.set(-1.8, 1.8, -3.4);
+    scene.add(backFill);
+
+    const rim = new THREE.DirectionalLight(0x38bdf8, 0.65);
+    rim.position.set(2.4, 2.2, -3.2);
     scene.add(rim);
 
     // Base luminosa sutil combinando com o Hero da NEX3D
@@ -167,10 +172,10 @@ export function ProductViewer3D({
     controls.dampingFactor = 0.08;
     controls.enablePan = false;
     controls.enableZoom = true;
-    controls.minDistance = 1.75;
+    controls.minDistance = 1.65;
     controls.maxDistance = 5.2;
     controls.autoRotate = true;
-    controls.autoRotateSpeed = 1.7;
+    controls.autoRotateSpeed = 1.35;
     controls.target.set(0, 0, 0);
     controls.update();
     controlsRef.current = controls;
@@ -198,9 +203,9 @@ export function ProductViewer3D({
 
         // Ajusta distância ideal conforme a proporção (deixa respiro acima para o botão Foto/3D e abaixo para a dica)
         const aspectRatio = size.x / Math.max(size.y, 0.001);
-        const dist = aspectRatio > 1.15 ? 3.5 : 4.35;
+        const dist = aspectRatio > 1.15 ? 3.5 : 4.25;
         const targetY = aspectRatio > 1.15 ? 0.04 : 0.08;
-        const camPos = new THREE.Vector3(dist * 0.24, targetY + dist * 0.1, dist);
+        const camPos = new THREE.Vector3(dist * 0.18, targetY + dist * 0.08, dist);
         initialCamRef.current.copy(camPos);
         camera.position.copy(camPos);
 
@@ -258,7 +263,16 @@ export function ProductViewer3D({
           if (obj instanceof THREE.Mesh) {
             obj.geometry?.dispose();
             const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-            mats.forEach((m) => m?.dispose());
+            mats.forEach((m) => {
+              if (!m) return;
+              const std = m as THREE.MeshStandardMaterial;
+              std.map?.dispose();
+              std.normalMap?.dispose();
+              std.roughnessMap?.dispose();
+              std.metalnessMap?.dispose();
+              std.aoMap?.dispose();
+              m.dispose();
+            });
           }
         });
       }
