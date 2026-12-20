@@ -17,6 +17,7 @@ import { hapticTap, spawnGlassRipple } from '../hooks/useAndroidUX';
 import type { FilamentColor, Product } from '../types';
 import { formatBRL, getPixPrice } from '../utils/format';
 import { HeroPrint } from './HeroPrint';
+import { isStoreOpen } from '../utils/launch';
 
 // Silhueta desenhada em duas cores. Cada ponta tem sua própria cadência.
 function ButtonFire() {
@@ -171,7 +172,11 @@ export function Hero({
             <div className="hero__eyebrow liquid-glass-pill anim-hero-in" style={{ animationDelay: '60ms' }}>
               <span className="hero__live-dot" aria-hidden="true" />
               <MapPin size={13} />
-              <span>São Luís, MA · Impressão 3D</span>
+              <span>
+                {isStoreOpen()
+                  ? 'São Luís, MA · Impressão 3D'
+                  : `Inauguração · ${STORE_CONFIG.launchLabel}`}
+              </span>
             </div>
 
             <h1 className="hero__title anim-hero-in" style={{ animationDelay: '140ms' }}>

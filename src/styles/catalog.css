@@ -1493,3 +1493,9 @@
   margin-top: 22px;
 }
 
+/* barra de inauguração (mesmo lugar do cupom de boas-vindas) */
+.launch-notice__icon {
+  color: #ffffff;
+  background: linear-gradient(160deg, #ffb347 0%, #ff6a1f 55%, #e8380d 100%);
+  box-shadow: 0 6px 16px -6px rgba(255, 90, 20, 0.8);
+}

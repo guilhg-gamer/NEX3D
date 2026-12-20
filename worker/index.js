@@ -14,6 +14,18 @@ const ORDER_EXPIRY_MS = 5 * 60 * 1000; // 5 minutos para pagar antes de cancelar
 const MP_API_BASE = 'https://api.mercadopago.com';
 const INFINITEPAY_LINKS_URL = 'https://api.infinitepay.io/invoices/public/checkout/links';
 const INFINITEPAY_CHECK_URL = 'https://api.infinitepay.io/invoices/public/checkout/payment_check';
+// Inauguração (05/01/2027, 00h de São Luís, UTC−3): antes disso nenhuma compra é criada,
+// mesmo que alguém chame a API direto. Mesma data de src/data/storeConfig.ts → launchAt.
+const LAUNCH_AT = Date.parse('2027-01-05T00:00:00-03:00');
+const PURCHASE_ROUTES = new Set([
+  '/api/orders',
+  '/api/payments/mp/pix',
+  '/api/payments/mp/card',
+  '/api/payments/mp/ticket',
+  '/api/payments/mp/preference',
+  '/api/payments/demo/confirm',
+  '/api/checkout/infinitepay',
+]);
 const PBKDF2_ITERATIONS = 100000;
 const textEncoder = new TextEncoder();
 
@@ -684,6 +696,18 @@ export default {
         const auth = await getAuthenticatedUser(db, request);
         const supportResponse = await handleSupportApi(request, db, auth ? auth.user : null);
         if (supportResponse) return supportResponse;
+      }
+
+      // Antes da inauguração: nada de pedido nem pagamento novo
+      if (method === 'POST' && PURCHASE_ROUTES.has(pathname) && Date.now() < LAUNCH_AT) {
+        return jsonResponse(
+          {
+            error: 'As compras abrem no dia 05/01/2027, na inauguração da NEX3D.',
+            code: 'store_not_open',
+            opensAt: new Date(LAUNCH_AT).toISOString(),
+          },
+          403
+        );
       }
 
       // Health check

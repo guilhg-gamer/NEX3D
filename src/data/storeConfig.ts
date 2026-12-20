@@ -20,6 +20,12 @@ export const STORE_CONFIG = {
   pixRecipient: 'NEX3D IMPRESSAO 3D',
   pixCity: 'SAO LUIS',
   infinitePayHandle: 'nex3d_store',
+  /**
+   * Inauguração: até este instante o site fica no ar só para ver (sem sacola nem pagamento).
+   * Horário de São Luís (UTC−3). O servidor (worker/index.js → LAUNCH_AT) usa a mesma data.
+   */
+  launchAt: '2027-01-05T00:00:00-03:00',
+  launchLabel: '05/01/2027',
   pixDiscountRate: 0.05, // 5% de desconto no Pix
   freeShippingThreshold: 249,
   maxInstallments: 6,

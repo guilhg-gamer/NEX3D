@@ -11,6 +11,8 @@ import {
   WelcomeCoupon,
 } from './components/ConversionSections';
 import { Header } from './components/Header';
+import { LaunchNotice } from './components/LaunchNotice';
+import { isStoreOpen, LAUNCH_BLOCKED_MESSAGE } from './utils/launch';
 import { Hero } from './components/Hero';
 import { ProductCard } from './components/ProductCard';
 import { ProductModal } from './components/ProductModal';
@@ -291,6 +293,11 @@ export function App() {
     finish: PrintFinishOption,
     quantity: number
   ) {
+    // antes da inauguração o site é só vitrine: nada entra na sacola
+    if (!isStoreOpen()) {
+      notify(LAUNCH_BLOCKED_MESSAGE);
+      return;
+    }
     const unitPrice = Math.max(1, product.price + size.priceDelta + finish.priceDelta);
     const cartKey = `${product.id}__${color.id}__${size.id}__${finish.id}`;
 
@@ -360,6 +367,10 @@ export function App() {
 
   function handleOpenTransparentCheckout(summary: TransparentCheckoutSummary) {
     if (cart.length === 0) return;
+    if (!isStoreOpen()) {
+      notify(LAUNCH_BLOCKED_MESSAGE);
+      return;
+    }
     if (!user) {
       handleRequireAuth('/criar-conta', summary);
       return;
@@ -373,6 +384,10 @@ export function App() {
   function handleResumeOrder(orderCode: string) {
     const clean = orderCode.trim().toUpperCase();
     if (!clean) return;
+    if (!isStoreOpen()) {
+      notify(LAUNCH_BLOCKED_MESSAGE);
+      return;
+    }
     setResumeOrderCode(clean);
     navigateTo('/pagamento', {
       search: `?pedido=${encodeURIComponent(clean)}`,
@@ -381,6 +396,10 @@ export function App() {
   }
 
   function handleReorderItems(itemsToAdd: CartItem[]) {
+    if (!isStoreOpen()) {
+      notify(LAUNCH_BLOCKED_MESSAGE);
+      return;
+    }
     if (!itemsToAdd || itemsToAdd.length === 0) {
       navigateTo('/');
       setCartOpen(true);
@@ -414,6 +433,16 @@ export function App() {
     setCartOpen(true);
     notify('Itens colocados na sacola! Agora você pode fazer um novo pedido.');
   }
+
+  // Antes da inauguração a página de pagamento não abre (nem pelo link direto)
+  useEffect(() => {
+    if (route === '/pagamento' && !isStoreOpen()) {
+      window.history.replaceState({}, '', '/');
+      setRoute('/');
+      setToastText(LAUNCH_BLOCKED_MESSAGE);
+      setToast(LAUNCH_BLOCKED_MESSAGE);
+    }
+  }, [route]);
 
   // Bloqueia acesso direto à rota /pagamento sem conta autenticada
   useEffect(() => {
@@ -842,7 +871,11 @@ export function App() {
         onSelectProduct={(product, color) => setActiveProduct({ product, color })}
       />
 
-      <WelcomeCoupon enabled={route === '/'} onNotify={notify} />
+      {isStoreOpen() ? (
+        <WelcomeCoupon enabled={route === '/'} onNotify={notify} />
+      ) : (
+        <LaunchNotice enabled={route === '/' || route === '/catalogo'} />
+      )}
         </>
       )}
 
