@@ -44,6 +44,7 @@ import type {
 const AccountPage = lazy(() => import('./components/AccountPage').then(m => ({ default: m.AccountPage })));
 const PaymentSuccessPage = lazy(() => import('./components/PaymentSuccessPage').then(m => ({ default: m.PaymentSuccessPage })));
 const TransparentCheckoutPage = lazy(() => import('./components/TransparentCheckoutPage').then(m => ({ default: m.TransparentCheckoutPage })));
+const DeliveryStep = lazy(() => import('./components/DeliveryStep').then(m => ({ default: m.DeliveryStep })));
 const SupportPage = lazy(() => import('./support/SupportPage'));
 
 type SortOption = 'featured' | 'price-asc' | 'price-desc' | 'newest';
@@ -513,6 +514,16 @@ export function App() {
     };
   }, [checkoutSummary, cart, user?.cep]);
 
+  // Compra nova sem WhatsApp ou endereço na conta: pede antes de abrir o pagamento.
+  // Na retirada basta o WhatsApp; pedido retomado já tem os dados gravados nele.
+  const isPickup = effectiveCheckoutSummary.shipping?.id === 'retirada-slz';
+  const needsDelivery = Boolean(
+    user &&
+      !resumeOrderCode &&
+      cart.length > 0 &&
+      (!user.phone || (!isPickup && (!user.address || !user.neighborhood)))
+  );
+
   // Filtros + grade do catálogo: usados na home (#catalogo) e na página /catalogo
   const catalogBrowser = (
     <>
@@ -659,6 +670,19 @@ export function App() {
               </div>
             </main>
           </div>
+        ) : needsDelivery ? (
+          <DeliveryStep
+            user={user}
+            pickup={isPickup}
+            cartCep={effectiveCheckoutSummary.cep}
+            onSaved={(updated) => {
+              setUser(updated);
+              // o pedido usa o CEP do endereço informado, não o do cálculo de frete
+              if (!isPickup) setCheckoutSummary((prev) => (prev ? { ...prev, cep: updated.cep } : prev));
+              window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+            }}
+            onBack={() => navigateTo('/')}
+          />
         ) : (
           <TransparentCheckoutPage
             key={resumeOrderCode || 'new-checkout'}

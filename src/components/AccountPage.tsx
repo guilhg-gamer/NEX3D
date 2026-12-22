@@ -4,7 +4,6 @@ import {
   ArrowLeft,
   ArrowRight,
   Ban,
-  Calendar,
   CheckCircle2,
   ChevronRight,
   Clock,
@@ -24,6 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
+import { SAO_LUIS_BAIRROS } from '../data/bairros';
 import { LEGAL_UPDATED_AT } from '../data/legal';
 import { hapticTap, spawnGlassRipple } from '../hooks/useAndroidUX';
 import { LegalConsent, LegalNote, PrivacyLink, TermsLink } from './LegalConsent';
@@ -40,34 +40,6 @@ import {
 } from '../utils/format';
 
 export type AccountRoute = '/criar-conta' | '/entrar' | '/minha-conta';
-
-const SAO_LUIS_BAIRROS = [
-  'Renascença',
-  'Calhau',
-  "Ponta d'Areia",
-  'Cohama',
-  'Turu',
-  "Olho d'Água",
-  'São Francisco',
-  'Vinhais',
-  'Angelim',
-  'Cohab',
-  'Cohatrac',
-  'Cidade Operária',
-  'Araçagi',
-  'Bequimão',
-  'Maranhão Novo',
-  'Jaracati',
-  'Centro',
-  'Anil',
-  'Monte Castelo',
-  'Maiobão',
-  'Cohaserma',
-  'Jardim Eldorado',
-  'Altos do Calhau',
-  'Forquilha',
-  'São Cristóvão',
-];
 
 interface AccountPageProps {
   route: AccountRoute;
@@ -108,11 +80,6 @@ export function AccountPage({
   }, [user]);
   // Campos de Criar Conta
   const [name, setName] = useState('');
-  const [age, setAge] = useState('');
-  const [neighborhood, setNeighborhood] = useState('');
-  const [address, setAddress] = useState('');
-  const [cep, setCep] = useState('');
-  const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
@@ -138,7 +105,6 @@ export function AccountPage({
   const detailPresence = useAnimatedPresence(isDetailOpen, 280);
 
   const [profName, setProfName] = useState('');
-  const [profAge, setProfAge] = useState('');
   const [profPhone, setProfPhone] = useState('');
   const [profNeighborhood, setProfNeighborhood] = useState('');
   const [profCep, setProfCep] = useState('');
@@ -176,7 +142,6 @@ export function AccountPage({
       return;
     }
     setProfName(user.name);
-    setProfAge(user.age ? String(user.age) : '');
     setProfPhone(user.phone);
     setProfNeighborhood(user.neighborhood);
     setProfCep(user.cep);
@@ -224,20 +189,10 @@ export function AccountPage({
   async function handleRegister(e: React.FormEvent) {
     e.preventDefault();
     setErrorMsg(null);
-    const parsedAge = Number(age);
-    if (!Number.isFinite(parsedAge) || parsedAge < 12 || parsedAge > 120) {
-      setErrorMsg('Informe uma idade válida (entre 12 e 120 anos).');
-      return;
-    }
     setSubmitting(true);
     try {
       const res = await api.register({
         name,
-        age: parsedAge,
-        neighborhood,
-        address,
-        cep,
-        phone,
         email,
         password,
         legalAccepted,
@@ -288,7 +243,6 @@ export function AccountPage({
     try {
       const res = await api.updateProfile({
         name: profName,
-        age: profAge ? Number(profAge) : undefined,
         phone: profPhone,
         neighborhood: profNeighborhood,
         cep: profCep,
@@ -378,8 +332,7 @@ export function AccountPage({
               </div>
               <h1 className="account-card__title">Criar sua conta NEX3D</h1>
               <p className="account-card__subtitle">
-                Conte um pouco sobre você e onde mora em São Luís para agilizar suas entregas e
-                acompanhar cada peça impressa em 3D.
+                Só nome, e-mail e senha. O endereço a gente pede na hora da compra.
               </p>
             </div>
 
@@ -400,140 +353,21 @@ export function AccountPage({
             )}
 
             <form onSubmit={handleRegister} className="account-form">
-              {/* Bloco 1: Perguntas pessoais (Nome + Idade) */}
               <div className="account-section-block liquid-glass-tile">
-                <div className="account-section-label">
-                  <User size={14} color="#00AEFF" />
-                  <span>1. Sobre você</span>
-                </div>
-
-                <div className="account-field-grid">
-                  <div>
-                    <label className="auth-label" htmlFor="reg-name">
-                      Qual é o seu nome? *
-                    </label>
-                    <input
-                      id="reg-name"
-                      required
-                      type="text"
-                      autoComplete="name"
-                      className="text-input"
-                      placeholder="Seu nome completo"
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                    />
-                  </div>
-
-                  <div>
-                    <label className="auth-label" htmlFor="reg-age">
-                      <Calendar size={12} style={{ display: 'inline', marginRight: 5 }} />
-                      Qual a sua idade? *
-                    </label>
-                    <input
-                      id="reg-age"
-                      required
-                      type="number"
-                      inputMode="numeric"
-                      min={12}
-                      max={120}
-                      className="text-input"
-                      placeholder="Ex: 24"
-                      value={age}
-                      onChange={(e) => setAge(e.target.value)}
-                    />
-                  </div>
-                </div>
-
                 <div>
-                  <label className="auth-label" htmlFor="reg-phone">
-                    WhatsApp (DDD 98) *
+                  <label className="auth-label" htmlFor="reg-name">
+                    Qual é o seu nome? *
                   </label>
                   <input
-                    id="reg-phone"
-                    required
-                    type="tel"
-                    inputMode="tel"
-                    autoComplete="tel"
-                    className="text-input"
-                    placeholder="(98) 99999-9999"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                  />
-                </div>
-              </div>
-
-              {/* Bloco 2: Onde mora em São Luís - MA */}
-              <div className="account-section-block liquid-glass-tile">
-                <div className="account-section-label">
-                  <MapPin size={14} color="#00AEFF" />
-                  <span>2. Onde você mora em São Luís — MA?</span>
-                </div>
-
-                <div className="account-field-grid">
-                  <div>
-                    <label className="auth-label" htmlFor="reg-neighborhood">
-                      Qual bairro de São Luís? *
-                    </label>
-                    <input
-                      id="reg-neighborhood"
-                      required
-                      list="slz-bairros-list"
-                      type="text"
-                      className="text-input"
-                      placeholder="Ex: Renascença, Cohama, Calhau..."
-                      value={neighborhood}
-                      onChange={(e) => setNeighborhood(e.target.value)}
-                    />
-                    <datalist id="slz-bairros-list">
-                      {SAO_LUIS_BAIRROS.map((b) => (
-                        <option key={b} value={b} />
-                      ))}
-                    </datalist>
-                  </div>
-
-                  <div>
-                    <label className="auth-label" htmlFor="reg-cep">
-                      CEP (São Luís — MA)
-                    </label>
-                    <input
-                      id="reg-cep"
-                      type="text"
-                      inputMode="numeric"
-                      autoComplete="postal-code"
-                      className="text-input"
-                      placeholder="65000-000"
-                      value={cep}
-                      onChange={(e) => setCep(formatCep(e.target.value))}
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="auth-label" htmlFor="reg-address">
-                    Rua, número e ponto de referência *
-                  </label>
-                  <input
-                    id="reg-address"
+                    id="reg-name"
                     required
                     type="text"
-                    autoComplete="street-address"
+                    autoComplete="name"
                     className="text-input"
-                    placeholder="Ex: Rua das Flores, nº 120, próximo ao supermercado..."
-                    value={address}
-                    onChange={(e) => setAddress(e.target.value)}
+                    placeholder="Seu nome completo"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
                   />
-                </div>
-
-                <div className="account-slz-note">
-                  Atualmente vendemos e entregamos exclusivamente em <strong>São Luís — MA</strong>.
-                </div>
-              </div>
-
-              {/* Bloco 3: Dados de acesso */}
-              <div className="account-section-block liquid-glass-tile">
-                <div className="account-section-label">
-                  <UserPlus size={14} color="#00AEFF" />
-                  <span>3. Seu acesso</span>
                 </div>
 
                 <div>
@@ -767,7 +601,7 @@ export function AccountPage({
                 <div className="user-avatar">{initials}</div>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '1.05rem' }}>
-                    {user.name} {user.age ? `· ${user.age} anos` : ''}
+                    {user.name}
                   </div>
                   <div style={{ fontSize: '0.8rem', color: 'var(--ink-muted)' }}>
                     {user.email}
@@ -1045,34 +879,17 @@ export function AccountPage({
             ) : (
               <form onSubmit={handleSaveProfile} className="account-form anim-fade-soft">
                 {errorMsg && <div className="auth-alert">{errorMsg}</div>}
-                <div className="account-field-grid">
-                  <div>
-                    <label className="auth-label" htmlFor="prof-name">
-                      Nome completo
-                    </label>
-                    <input
-                      id="prof-name"
-                      type="text"
-                      className="text-input"
-                      value={profName}
-                      onChange={(e) => setProfName(e.target.value)}
-                    />
-                  </div>
-                  <div>
-                    <label className="auth-label" htmlFor="prof-age">
-                      Idade
-                    </label>
-                    <input
-                      id="prof-age"
-                      type="number"
-                      inputMode="numeric"
-                      min={12}
-                      max={120}
-                      className="text-input"
-                      value={profAge}
-                      onChange={(e) => setProfAge(e.target.value)}
-                    />
-                  </div>
+                <div>
+                  <label className="auth-label" htmlFor="prof-name">
+                    Nome completo
+                  </label>
+                  <input
+                    id="prof-name"
+                    type="text"
+                    className="text-input"
+                    value={profName}
+                    onChange={(e) => setProfName(e.target.value)}
+                  />
                 </div>
 
                 <div className="account-field-grid">

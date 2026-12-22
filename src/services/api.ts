@@ -3,7 +3,6 @@ import type { CartItem } from '../types';
 export interface UserProfile {
   id: number;
   name: string;
-  age: number | null;
   email: string;
   phone: string;
   neighborhood: string;
@@ -68,11 +67,6 @@ export const api = {
   },
   register(payload: {
     name: string;
-    age: number;
-    neighborhood: string;
-    address: string;
-    cep: string;
-    phone: string;
     email: string;
     password: string;
     legalAccepted: boolean;
@@ -94,7 +88,7 @@ export const api = {
     return apiRequest<{ ok: boolean }>('/api/auth/logout', { method: 'POST' });
   },
   updateProfile(
-    payload: Partial<Pick<UserProfile, 'name' | 'age' | 'phone' | 'neighborhood' | 'cep' | 'address'>>
+    payload: Partial<Pick<UserProfile, 'name' | 'phone' | 'neighborhood' | 'cep' | 'address'>>
   ) {
     return apiRequest<{ user: UserProfile }>('/api/auth/profile', {
       method: 'PATCH',

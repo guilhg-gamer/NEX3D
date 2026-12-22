@@ -482,7 +482,7 @@
 
 .checkout-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr); /* o código Pix comprido não estica o quadro */
   gap: 20px;
   align-items: start;
   max-width: 1060px;

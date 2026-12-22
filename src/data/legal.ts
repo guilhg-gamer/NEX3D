@@ -46,8 +46,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
           head: ['Dados', 'Para quê', 'Base legal na LGPD'],
           rows: [
             ['Nome, e-mail e senha', 'Criar e proteger a sua conta. A senha é guardada de forma embaralhada (hash), não em texto aberto.', 'Contrato (art. 7º, V)'],
-            ['Telefone, endereço, bairro, cidade e CEP', 'Combinar e fazer a entrega do pedido.', 'Contrato (art. 7º, V)'],
-            ['Idade', 'Conferir a idade mínima para ter conta.', 'Legítimo interesse (art. 7º, IX)'],
+            ['Telefone, endereço, bairro, cidade e CEP', 'Combinar e fazer a entrega do pedido. Só pedimos na hora da compra e ficam salvos na conta para as próximas.', 'Contrato (art. 7º, V)'],
             ['Itens, valores e situação dos pedidos', 'Produzir, entregar, atender trocas e cumprir obrigações legais.', 'Contrato e obrigação legal (art. 7º, V e II)'],
             ['CPF e dados do pagamento', 'Processar o pagamento. São enviados ao provedor de pagamento; não gravamos o CPF nem o número do cartão no nosso banco de dados.', 'Contrato (art. 7º, V)'],
             ['Favoritos', 'Lembrar as peças que você salvou.', 'Contrato (art. 7º, V)'],
@@ -55,7 +54,10 @@ export const LEGAL_DOCS: LegalDoc[] = [
             ['Mensagens enviadas ao suporte', 'Responder e resolver o seu chamado.', 'Contrato e exercício de direitos (art. 7º, V e VI)'],
           ],
         },
-        paragraphs: ['Não vendemos os seus dados e não usamos este site para publicidade direcionada.'],
+        paragraphs: [
+          'Não vendemos os seus dados e não usamos este site para publicidade direcionada.',
+          'Não pedimos mais a idade no cadastro. Contas criadas até 22/12/2026 podem ter essa informação guardada, e você pode pedir para apagá-la.',
+        ],
       },
       {
         title: 'Com quem compartilhamos',

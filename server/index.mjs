@@ -429,7 +429,6 @@ function sanitizeUser(row) {
   return {
     id: row.id,
     name: row.name,
-    age: row.age ?? null,
     email: row.email,
     phone: row.phone || '',
     neighborhood: row.neighborhood || '',
@@ -1191,28 +1190,16 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    // Cadastro de nova conta (com nome, idade e onde mora em São Luís - MA)
+    // Cadastro de nova conta (só nome, e-mail e senha; a entrega é pedida na compra)
     if (method === 'POST' && pathname === '/api/auth/register') {
       const body = await readJsonBody(req);
       const name = String(body.name || '').trim();
-      const rawAge = Number(body.age);
-      const age = Number.isFinite(rawAge) ? Math.round(rawAge) : NaN;
       const email = String(body.email || '').trim().toLowerCase();
-      const phone = String(body.phone || '').trim();
-      const neighborhood = String(body.neighborhood || '').trim();
-      const address = String(body.address || '').trim();
-      const cep = String(body.cep || '').trim();
       const city = 'São Luís — MA';
       const password = String(body.password || '');
 
       if (name.length < 2) {
         return sendJson(res, 400, { error: 'Digite seu nome completo.' });
-      }
-      if (!Number.isFinite(age) || age < 12 || age > 120) {
-        return sendJson(res, 400, { error: 'Informe uma idade válida (entre 12 e 120 anos).' });
-      }
-      if (neighborhood.length < 2) {
-        return sendJson(res, 400, { error: 'Informe o bairro onde você mora em São Luís — MA.' });
       }
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         return sendJson(res, 400, { error: 'Informe um e-mail válido.' });
@@ -1233,9 +1220,9 @@ const server = http.createServer(async (req, res) => {
       const { hash, salt } = hashPassword(password);
       const result = db
         .prepare(
-          'INSERT INTO users (name, age, email, phone, neighborhood, cep, city, address, password_hash, password_salt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+          'INSERT INTO users (name, email, city, password_hash, password_salt) VALUES (?, ?, ?, ?, ?)'
         )
-        .run(name, age, email, phone, neighborhood, cep, city, address, hash, salt);
+        .run(name, email, city, hash, salt);
 
       const userId = Number(result.lastInsertRowid);
       db.prepare("INSERT INTO legal_acceptances (user_id, context, version) VALUES (?, 'cadastro', ?)").run(userId, legalVersion);
@@ -1290,8 +1277,6 @@ const server = http.createServer(async (req, res) => {
 
       const body = await readJsonBody(req);
       const name = String(body.name || auth.user.name).trim();
-      const rawAge = body.age !== undefined && body.age !== '' && body.age !== null ? Number(body.age) : auth.user.age;
-      const age = rawAge !== null && Number.isFinite(rawAge) ? Math.round(rawAge) : null;
       const phone = String(body.phone ?? auth.user.phone).trim();
       const neighborhood = String(body.neighborhood ?? auth.user.neighborhood).trim();
       const cep = String(body.cep ?? auth.user.cep).trim();
@@ -1301,13 +1286,10 @@ const server = http.createServer(async (req, res) => {
       if (name.length < 2) {
         return sendJson(res, 400, { error: 'O nome precisa ter pelo menos 2 caracteres.' });
       }
-      if (age !== null && (age < 12 || age > 120)) {
-        return sendJson(res, 400, { error: 'Informe uma idade válida (entre 12 e 120 anos).' });
-      }
 
       db.prepare(
-        'UPDATE users SET name = ?, age = ?, phone = ?, neighborhood = ?, cep = ?, city = ?, address = ? WHERE id = ?'
-      ).run(name, age, phone, neighborhood, cep, city, address, auth.user.id);
+        'UPDATE users SET name = ?, phone = ?, neighborhood = ?, cep = ?, city = ?, address = ? WHERE id = ?'
+      ).run(name, phone, neighborhood, cep, city, address, auth.user.id);
 
       const updated = db.prepare('SELECT * FROM users WHERE id = ?').get(auth.user.id);
       return sendJson(res, 200, { user: sanitizeUser(updated) });
