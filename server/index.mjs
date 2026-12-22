@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { handleStaffApi } from '../worker/staff.js';
-import { handleSupportApi } from '../worker/support.js';
+import { handleSupportApi, readLegalVersion } from '../worker/support.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -123,6 +123,15 @@ db.exec(`
     product_id TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     PRIMARY KEY (user_id, product_id),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+
+  CREATE TABLE IF NOT EXISTS legal_acceptances (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    context TEXT NOT NULL,
+    version TEXT NOT NULL,
+    accepted_at TEXT NOT NULL DEFAULT (datetime('now')),
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
   );
 `);
@@ -1211,6 +1220,10 @@ const server = http.createServer(async (req, res) => {
       if (password.length < 6) {
         return sendJson(res, 400, { error: 'A senha precisa ter pelo menos 6 caracteres.' });
       }
+      const legalVersion = readLegalVersion(body);
+      if (!legalVersion) {
+        return sendJson(res, 400, { error: 'Para criar a conta, aceite os Termos de Uso e a Política de Privacidade. Se a caixa não aparecer, recarregue a página.' });
+      }
 
       const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(email);
       if (existing) {
@@ -1225,6 +1238,7 @@ const server = http.createServer(async (req, res) => {
         .run(name, age, email, phone, neighborhood, cep, city, address, hash, salt);
 
       const userId = Number(result.lastInsertRowid);
+      db.prepare("INSERT INTO legal_acceptances (user_id, context, version) VALUES (?, 'cadastro', ?)").run(userId, legalVersion);
       const userRow = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
       const { token } = createSession(userId);
       setSessionCookie(res, token, req);

@@ -51,6 +51,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
             ['Itens, valores e situação dos pedidos', 'Produzir, entregar, atender trocas e cumprir obrigações legais.', 'Contrato e obrigação legal (art. 7º, V e II)'],
             ['CPF e dados do pagamento', 'Processar o pagamento. São enviados ao provedor de pagamento; não gravamos o CPF nem o número do cartão no nosso banco de dados.', 'Contrato (art. 7º, V)'],
             ['Favoritos', 'Lembrar as peças que você salvou.', 'Contrato (art. 7º, V)'],
+            ['Registro do seu aceite (data e versão dos textos)', 'Comprovar que os termos e esta política foram apresentados.', 'Exercício de direitos (art. 7º, VI)'],
             ['Mensagens enviadas ao suporte', 'Responder e resolver o seu chamado.', 'Contrato e exercício de direitos (art. 7º, V e VI)'],
           ],
         },

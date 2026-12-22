@@ -75,6 +75,9 @@ export const api = {
     phone: string;
     email: string;
     password: string;
+    legalAccepted: boolean;
+    /** data dos textos legais mostrados (LEGAL_UPDATED_AT) */
+    legalVersion: string;
   }) {
     return apiRequest<{ user: UserProfile; wishlist: string[] }>('/api/auth/register', {
       method: 'POST',

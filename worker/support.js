@@ -80,6 +80,12 @@ const categoryOf = (id) => SUPPORT_CATEGORIES.find((c) => c.id === id) || SUPPOR
 const firstName = (n) => String(n || '').trim().split(/\s+/)[0] || '';
 
 /** Limite simples por janela: até `max` ações por `windowMs` para a chave. */
+/** Versão (data) dos textos legais que a pessoa aceitou na tela, ou '' se não aceitou. */
+export function readLegalVersion(body) {
+  const version = String(body?.legalVersion || '');
+  return body?.legalAccepted === true && /^\d{2}\/\d{2}\/\d{4}$/.test(version) ? version : '';
+}
+
 async function rateLimit(db, key, max, windowMs, message) {
   const now = Date.now();
   const row = await db.prepare('SELECT * FROM support_rate WHERE key = ?').bind(key).first();
@@ -257,6 +263,7 @@ export async function handleSupportApi(request, db, user) {
         const subject = str(b.subject, 120);
         if (subject.length < 4) fail(400, 'Escreva um título curto para o chamado (mínimo 4 letras).');
         const text = messageText(b.message);
+        const legalVersion = readLegalVersion(b) || fail(400, 'Para abrir o chamado, confirme a leitura da Política de Privacidade. Se a caixa não aparecer, recarregue a página.');
         let orderCode = '';
         if (b.orderCode) {
           const oc = str(b.orderCode, 40).toUpperCase();
@@ -276,6 +283,7 @@ export async function handleSupportApi(request, db, user) {
           .run();
         const ticketId = Number(res?.meta?.last_row_id);
         await addMessage(db, ticketId, 'cliente', text);
+        await db.prepare("INSERT INTO legal_acceptances (user_id, context, version) VALUES (?, 'suporte', ?)").bind(user.id, legalVersion).run();
         const row = await db.prepare(`SELECT t.*, ${LAST_BODY_SQL} FROM support_tickets t WHERE t.id = ?`).bind(ticketId).first();
         return json({ ticket: ticketOut(row) }, 201);
       }

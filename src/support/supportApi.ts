@@ -53,7 +53,7 @@ export const supportApi = {
   config: () => req<{ categories: SupportCategory[]; loggedIn: boolean }>('GET', '/api/support/config'),
   unread: () => req<{ unread: number }>('GET', '/api/support/unread'),
   list: () => req<{ tickets: SupportTicket[]; categories: SupportCategory[] }>('GET', '/api/support/tickets'),
-  create: (p: { category: string; subject: string; orderCode?: string; message: string }) =>
+  create: (p: { category: string; subject: string; orderCode?: string; message: string; legalAccepted: boolean; legalVersion: string }) =>
     req<{ ticket: SupportTicket }>('POST', '/api/support/tickets', p),
   get: (code: string) => req<{ ticket: SupportTicket; messages: SupportMessage[] }>('GET', `/api/support/tickets/${encodeURIComponent(code)}`),
   reply: (code: string, message: string) => req<{ ok: true }>('POST', `/api/support/tickets/${encodeURIComponent(code)}/messages`, { message }),

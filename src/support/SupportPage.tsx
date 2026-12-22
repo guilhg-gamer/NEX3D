@@ -13,6 +13,8 @@ import {
   UserPlus,
 } from 'lucide-react';
 import './support.css';
+import { LegalConsent, PrivacyLink } from '../components/LegalConsent';
+import { LEGAL_UPDATED_AT } from '../data/legal';
 import { api, type OrderRecord, type UserProfile } from '../services/api';
 import { buildWhatsAppUrl, formatBRL, formatOrderDate, parseOrderUtcMs } from '../utils/format';
 import { supportApi, SupportApiError, type SupportCategory, type SupportMessage, type SupportTicket } from './supportApi';
@@ -212,6 +214,7 @@ function NewTicket({ initialOrder, onCancel, onCreated }: { initialOrder: string
   const [categories, setCategories] = useState<SupportCategory[]>([]);
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [f, setF] = useState({ category: initialOrder ? 'pedido' : '', orderCode: initialOrder, subject: '', message: '' });
+  const [legalAccepted, setLegalAccepted] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -227,7 +230,7 @@ function NewTicket({ initialOrder, onCancel, onCreated }: { initialOrder: string
     setBusy(true);
     setError('');
     try {
-      const r = await supportApi.create({ category: f.category, subject: f.subject.trim(), orderCode: f.orderCode || undefined, message: f.message.trim() });
+      const r = await supportApi.create({ category: f.category, subject: f.subject.trim(), orderCode: f.orderCode || undefined, message: f.message.trim(), legalAccepted, legalVersion: LEGAL_UPDATED_AT });
       onCreated(r.ticket);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Não foi possível abrir o chamado.');
@@ -275,6 +278,9 @@ function NewTicket({ initialOrder, onCancel, onCreated }: { initialOrder: string
           <textarea className="text-input sp-textarea" value={f.message} onChange={(e) => setF({ ...f, message: e.target.value })} maxLength={4000} rows={6} placeholder="Descreva o problema. Se for defeito, diga onde está e como chegou a embalagem." required minLength={2} />
         </label>
         <p className="sp-muted sp-small">Precisa mandar foto? Abra o chamado e, se a equipe pedir, envie pelo WhatsApp citando o número do chamado.</p>
+        <LegalConsent id="ticket-legal" checked={legalAccepted} onChange={setLegalAccepted}>
+          Li a <PrivacyLink /> e concordo com o uso destes dados para responder ao meu chamado.
+        </LegalConsent>
         {error && <p className="sp-error" role="alert">{error}</p>}
         <div className="sp-actions">
           <button type="button" className="btn btn--outline" onClick={onCancel}>

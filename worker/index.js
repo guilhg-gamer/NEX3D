@@ -6,7 +6,7 @@
  */
 
 import { handleStaffApi } from './staff.js';
-import { handleSupportApi } from './support.js';
+import { handleSupportApi, readLegalVersion } from './support.js';
 
 const SESSION_COOKIE = 'nex3d_session';
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 30; // 30 dias
@@ -100,6 +100,17 @@ function ensureSchema(db) {
             product_id TEXT NOT NULL,
             created_at TEXT NOT NULL DEFAULT (datetime('now')),
             PRIMARY KEY (user_id, product_id),
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+          )
+        `),
+        // prova do aceite dos termos e da política (quando, onde e qual versão)
+        db.prepare(`
+          CREATE TABLE IF NOT EXISTS legal_acceptances (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            context TEXT NOT NULL,
+            version TEXT NOT NULL,
+            accepted_at TEXT NOT NULL DEFAULT (datetime('now')),
             FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
           )
         `),
@@ -1659,6 +1670,10 @@ export default {
         if (password.length < 6) {
           return jsonResponse({ error: 'A senha precisa ter pelo menos 6 caracteres.' }, 400);
         }
+        const legalVersion = readLegalVersion(body);
+        if (!legalVersion) {
+          return jsonResponse({ error: 'Para criar a conta, aceite os Termos de Uso e a Política de Privacidade. Se a caixa não aparecer, recarregue a página.' }, 400);
+        }
 
         const existing = await db
           .prepare('SELECT id FROM users WHERE email = ?')
@@ -1672,12 +1687,19 @@ export default {
         }
 
         const { hash, salt } = await hashPassword(password);
-        const result = await db
-          .prepare(
-            'INSERT INTO users (name, age, email, phone, neighborhood, cep, city, address, password_hash, password_salt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-          )
-          .bind(name, age, email, phone, neighborhood, cep, city, address, hash, salt)
-          .run();
+        // conta e registro do aceite entram juntos: ou os dois, ou nenhum
+        const [result] = await db.batch([
+          db
+            .prepare(
+              'INSERT INTO users (name, age, email, phone, neighborhood, cep, city, address, password_hash, password_salt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            )
+            .bind(name, age, email, phone, neighborhood, cep, city, address, hash, salt),
+          db
+            .prepare(
+              "INSERT INTO legal_acceptances (user_id, context, version) SELECT id, 'cadastro', ? FROM users WHERE email = ?"
+            )
+            .bind(legalVersion, email),
+        ]);
 
         const userId = Number(result.meta?.last_row_id);
         const userRow = await db.prepare('SELECT * FROM users WHERE id = ?').bind(userId).first();

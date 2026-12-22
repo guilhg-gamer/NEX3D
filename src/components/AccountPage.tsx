@@ -24,7 +24,9 @@ import {
   X,
 } from 'lucide-react';
 import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
+import { LEGAL_UPDATED_AT } from '../data/legal';
 import { hapticTap, spawnGlassRipple } from '../hooks/useAndroidUX';
+import { LegalConsent, LegalNote, PrivacyLink, TermsLink } from './LegalConsent';
 import { api, type OrderRecord, type UserProfile } from '../services/api';
 import type { CartItem } from '../types';
 import {
@@ -114,6 +116,7 @@ export function AccountPage({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
+  const [legalAccepted, setLegalAccepted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -237,6 +240,8 @@ export function AccountPage({
         phone,
         email,
         password,
+        legalAccepted,
+        legalVersion: LEGAL_UPDATED_AT,
       });
       hapticTap([12, 24, 16]);
       setPassword('');
@@ -584,6 +589,10 @@ export function AccountPage({
                 </div>
               </div>
 
+              <LegalConsent id="reg-legal" checked={legalAccepted} onChange={setLegalAccepted}>
+                Li a <PrivacyLink /> e aceito os <TermsLink />.
+              </LegalConsent>
+
               <button
                 type="submit"
                 disabled={submitting}
@@ -717,6 +726,9 @@ export function AccountPage({
                   'Entrar na minha conta'
                 )}
               </button>
+              <LegalNote>
+                Veja como cuidamos dos seus dados na <PrivacyLink />.
+              </LegalNote>
             </form>
 
             <div className="account-card__switch">
@@ -1141,6 +1153,9 @@ export function AccountPage({
                     </>
                   )}
                 </button>
+                <LegalNote>
+                  Usamos estes dados para a sua conta e as suas entregas. Saiba mais na <PrivacyLink />.
+                </LegalNote>
               </form>
             )}
           </div>

@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { STORE_CONFIG } from '../data/storeConfig';
 import { hapticTap, spawnGlassRipple } from '../hooks/useAndroidUX';
+import { LegalNote, PrivacyLink, TermsLink } from './LegalConsent';
 import { api, type OrderRecord, type UserProfile } from '../services/api';
 import type { CartItem, ShippingOption } from '../types';
 import {
@@ -1046,6 +1047,10 @@ export function TransparentCheckoutPage({
                   <span>Checkout seguro · Pix, cartões, boleto e Mercado Pago</span>
                 </div>
                 <h1 className="account-card__title">Como você quer pagar?</h1>
+                <LegalNote>
+                  Os dados do pagamento vão para o Mercado Pago. Antes de pagar, veja os <TermsLink /> e a{' '}
+                  <PrivacyLink />.
+                </LegalNote>
               </div>
 
               {expiresAtMs > 0 && (
