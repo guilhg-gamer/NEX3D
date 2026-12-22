@@ -185,7 +185,7 @@ export function Hero({
 
             <div className="hero__ctas anim-hero-in" style={{ animationDelay: '300ms' }}>
               <a
-                href="#mais-vendidos"
+                href="#destaques"
                 className="hero-cta hero-cta--solid ripple-host"
                 onClick={(e) => {
                   spawnGlassRipple(e);
@@ -196,7 +196,7 @@ export function Hero({
                 <span className="hero-cta__icon hero-cta__icon--fogo" aria-hidden="true">
                   <Flame size={18} strokeWidth={2.4} className="hero-fogo__icone" />
                 </span>
-                <span className="hero-cta__label">Ver os mais vendidos</span>
+                <span className="hero-cta__label">Ver os destaques</span>
                 <span className="hero-cta__go">
                   <ArrowRight size={16} strokeWidth={2.6} className="hero-cta__arrow" />
                 </span>

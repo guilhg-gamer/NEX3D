@@ -82,8 +82,8 @@ export function Header({
         </a>
 
         <nav className="floating-nav" aria-label="Navegação principal">
-          <a href="/#mais-vendidos" onClick={homeAnchor('#mais-vendidos')} className="floating-nav__link">
-            Mais vendidos
+          <a href="/#destaques" onClick={homeAnchor('#destaques')} className="floating-nav__link">
+            Destaques
           </a>
           <a
             href="/catalogo"

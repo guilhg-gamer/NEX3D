@@ -26,7 +26,7 @@ export function getDiscountPercent(product: Product): number | null {
 }
 
 /* ==========================================================================
-   Mais vendidos — trilho com swipe nativo no Android e setas no PC
+   Destaques — trilho com swipe nativo no Android e setas no PC
    ========================================================================== */
 interface BestSellersRailProps {
   /** abre a página do catálogo completo */
@@ -63,16 +63,16 @@ export function BestSellersRail({ products, onOpenProduct, onQuickAdd, onSeeAll 
   }
 
   return (
-    <section id="mais-vendidos" className="section rail-section">
+    <section id="destaques" className="section rail-section">
       <div className="container">
         <div className="section-header section-header--split">
           <div data-reveal="">
             <span className="mono-eyebrow">
               <span className="brand-stripe" aria-hidden="true" />
-              OS QUERIDINHOS DA LOJA
+              ESCOLHAS DA LOJA
             </span>
             <h2 className="section-heading" style={{ marginTop: 8 }}>
-              Os mais pedidos <em>da NEX3D.</em>
+              Destaques <em>da NEX3D.</em>
             </h2>
           </div>
           <div className="rail-head-actions">
@@ -120,7 +120,6 @@ export function BestSellersRail({ products, onOpenProduct, onQuickAdd, onSeeAll 
                   aria-label={`Ver detalhes de ${product.name}`}
                 >
                   <img src={product.image} alt={product.name} loading="lazy" decoding="async" />
-                  <span className="rail-card__rank">#{idx + 1}</span>
                   {discount && <span className="discount-chip">-{discount}%</span>}
                 </button>
 
