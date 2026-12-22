@@ -11,11 +11,10 @@ import {
   MessageCircle,
   Search,
   ShoppingBag,
-  Star,
   User,
   X,
 } from 'lucide-react';
-import { CUSTOMER_REVIEWS, FAQ_ITEMS } from '../data/products';
+import { FAQ_ITEMS } from '../data/products';
 import { LEGAL_DOCS, type LegalRoute } from '../data/legal';
 import { STORE_CONFIG } from '../data/storeConfig';
 import { useAnimatedPresence, usePulseOnChange } from '../hooks/useAnimatedPresence';
@@ -24,71 +23,12 @@ import type { UserProfile } from '../services/api';
 import type { FilamentColor, Product } from '../types';
 import { formatBRL, getPixPrice } from '../utils/format';
 
-/* -------------------- Avaliações & FAQ (com Accordion Suave) -------------------- */
-export function ReviewsAndFaq() {
+/* -------------------- Dúvidas (com Accordion Suave) -------------------- */
+export function FaqSection() {
   const [openFaqId, setOpenFaqId] = useState<string>(FAQ_ITEMS[0].id);
 
   return (
     <>
-      <section id="avaliacoes" className="section section--surface">
-        <div className="container">
-          <div className="section-header section-header--split">
-            <div>
-              <span className="mono-eyebrow">AVALIAÇÕES VERIFICADAS · 4.9 / 5.0</span>
-              <h2 className="section-heading" style={{ marginTop: 8 }}>
-                Quem recebe uma peça NEX3D <em>nota na hora.</em>
-              </h2>
-            </div>
-            <p className="section-subtitle">
-              Peças entregues exclusivamente em São Luís — MA com acabamento limpo e embalagem
-              reforçada sob medida.
-            </p>
-          </div>
-
-          <div className="reviews-grid">
-            {CUSTOMER_REVIEWS.map((rev, idx) => (
-              <article
-                key={rev.id}
-                className="review-card liquid-glass-card"
-                data-reveal=""
-                style={{ '--reveal-delay': `${idx * 80}ms` } as React.CSSProperties}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div className="review-card__stars" aria-label="5 de 5 estrelas">
-                    {Array.from({ length: rev.rating }).map((_, idx) => (
-                      <Star key={idx} size={15} fill="currentColor" />
-                    ))}
-                  </div>
-                  <span style={{ fontSize: '0.74rem', color: 'var(--ink-muted)' }}>{rev.date}</span>
-                </div>
-
-                <p className="review-card__text">“{rev.comment}”</p>
-
-                <div className="review-card__author">
-                  <div>
-                    <div style={{ fontWeight: 600, fontSize: '0.88rem' }}>{rev.author}</div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--ink-muted)' }}>{rev.city}</div>
-                  </div>
-                  <span
-                    style={{
-                      fontFamily: 'var(--font-mono)',
-                      fontSize: '0.68rem',
-                      padding: '4px 8px',
-                      borderRadius: 99,
-                      background: 'var(--nex-cyan-soft)',
-                      color: 'var(--nex-cyan)',
-                      fontWeight: 600,
-                    }}
-                  >
-                    {rev.productName.split(' ').slice(0, 2).join(' ')}
-                  </span>
-                </div>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-
       <section id="duvidas" className="section">
         <div className="container">
           <div className="section-header" style={{ textAlign: 'center', alignItems: 'center' }}>
@@ -605,7 +545,6 @@ export function Footer({ awayFromHome, onGoHome, onOpenPage }: FooterProps) {
             <div className="footer-links">
               <a href="/catalogo" onClick={openPage('/catalogo')}>Toda a Coleção</a>
               <a href={STORE_CONFIG.instagramDmUrl} target="_blank" rel="noopener noreferrer">Orçamento sob medida (DM)</a>
-              <a href="/#avaliacoes" onClick={homeAnchor('#avaliacoes')}>Avaliações de Clientes</a>
             </div>
           </div>
 

@@ -10,7 +10,6 @@ import {
   MessageCircle,
   Palette,
   Plus,
-  Star,
   Truck,
   Wand2,
   X,
@@ -126,11 +125,6 @@ export function BestSellersRail({ products, onOpenProduct, onQuickAdd, onSeeAll 
                 </button>
 
                 <div className="rail-card__body">
-                  <span className="rail-card__rating">
-                    <Star size={12} fill="#F59E0B" color="#F59E0B" />
-                    {product.rating.toFixed(1)}
-                    <span className="rail-card__reviews">({product.reviewCount})</span>
-                  </span>
                   <h3 className="rail-card__title">{product.name}</h3>
                   <div className="rail-card__prices">
                     {product.compareAtPrice && (

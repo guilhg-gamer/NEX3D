@@ -49,8 +49,6 @@ export interface Product {
   layerHeight: string;
   printTimeHours: number;
   leadTimeDays: string;
-  rating: number;
-  reviewCount: number;
   featuredRank: number;
   isNew?: boolean;
   description: string;
@@ -97,17 +95,6 @@ export interface MaterialSpecCard {
   finishType: string;
   idealFor: string[];
   accentHex: string;
-}
-
-export interface CustomerReview {
-  id: string;
-  author: string;
-  city: string;
-  productName: string;
-  rating: number;
-  date: string;
-  comment: string;
-  verified: boolean;
 }
 
 export interface FaqItem {

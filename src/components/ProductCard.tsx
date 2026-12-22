@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Box, Check, Clock, Eye, Heart, Plus, ShoppingBag, Star } from 'lucide-react';
+import { Box, Check, Clock, Eye, Heart, Plus, ShoppingBag } from 'lucide-react';
 import { hapticTap, spawnGlassRipple } from '../hooks/useAndroidUX';
 import type { FilamentColor, Product } from '../types';
 import { formatBRL, getInstallmentText, getPixPrice } from '../utils/format';
@@ -141,11 +141,6 @@ export function ProductCard({
         <div className="product-card__meta-row">
           <span className="product-card__meta-spec">
             {product.material} · {product.layerHeight}
-          </span>
-          <span className="product-card__rating">
-            <Star size={11} fill="#F59E0B" color="#F59E0B" />
-            {product.rating.toFixed(1)}
-            <span className="product-card__reviews">({product.reviewCount})</span>
           </span>
         </div>
 

@@ -8,7 +8,6 @@ import {
   QrCode,
   ShoppingBag,
   Sparkles,
-  Star,
   Truck,
   Wand2,
 } from 'lucide-react';
@@ -103,8 +102,6 @@ function ButtonFire() {
 
 interface HeroProps {
   featuredProduct: Product;
-  ratingAverage: number;
-  reviewTotal: number;
   onSelectFeatured: (product: Product) => void;
   onQuickAddFeatured: (product: Product, color: FilamentColor) => void;
 }
@@ -124,8 +121,6 @@ const revealDelay = (ms: number) => ({ '--reveal-delay': `${ms}ms` }) as React.C
 
 export function Hero({
   featuredProduct,
-  ratingAverage,
-  reviewTotal,
   onSelectFeatured,
   onQuickAddFeatured,
 }: HeroProps) {
@@ -227,12 +222,6 @@ export function Hero({
             </div>
 
             <ul className="hero-proof anim-hero-in" style={{ animationDelay: '380ms' }}>
-              <li>
-                <Star size={14} fill="#FFC24A" color="#FFC24A" />
-                <span>
-                  <strong>{ratingAverage.toFixed(1)}</strong> · {reviewTotal} avaliações
-                </span>
-              </li>
               <li>
                 <QrCode size={14} />
                 <span>

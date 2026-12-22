@@ -21,7 +21,7 @@ import { ProductModal } from './components/ProductModal';
 import {
   Footer,
   MobileBottomNav,
-  ReviewsAndFaq,
+  FaqSection,
   SearchModal,
   WishlistModal,
 } from './components/SecondaryUI';
@@ -263,12 +263,6 @@ export function App() {
   const bestSellers = useMemo(
     () => [...PRODUCTS].sort((a, b) => a.featuredRank - b.featuredRank).slice(0, 6),
     []
-  );
-  const reviewTotal = useMemo(() => PRODUCTS.reduce((acc, p) => acc + p.reviewCount, 0), []);
-  const ratingAverage = useMemo(
-    () =>
-      PRODUCTS.reduce((acc, p) => acc + p.rating * p.reviewCount, 0) / Math.max(1, reviewTotal),
-    [reviewTotal]
   );
 
   function handleSelectCategory(id: CategoryId) {
@@ -795,8 +789,6 @@ export function App() {
       <main>
         <Hero
           featuredProduct={PRODUCTS[0]}
-          ratingAverage={ratingAverage}
-          reviewTotal={reviewTotal}
           onSelectFeatured={(p) => setActiveProduct({ product: p, color: p.colors[0] })}
           onQuickAddFeatured={quickAddProduct}
         />
@@ -813,8 +805,8 @@ export function App() {
         {/* Como funciona */}
         <HowItWorks />
 
-        {/* Avaliações & FAQ */}
-        <ReviewsAndFaq />
+        {/* Dúvidas */}
+        <FaqSection />
 
         {/* Chamada final: sob medida + Instagram */}
         <FinalCta mosaicImages={PRODUCTS.slice(0, 4).map((p) => p.image)} />

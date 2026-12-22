@@ -8,7 +8,6 @@ import {
   Layers,
   Loader2,
   ShoppingBag,
-  Star,
   Weight,
   X,
 } from 'lucide-react';
@@ -223,16 +222,6 @@ export function ProductModal({
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
               <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                  <span className="product-card__rating" style={{ fontSize: '0.82rem' }}>
-                    <Star size={14} fill="#F59E0B" color="#F59E0B" />
-                    {active.rating.toFixed(1)}
-                  </span>
-                  <span style={{ fontSize: '0.8rem', color: 'var(--ink-muted)' }}>
-                    ({active.reviewCount} avaliações verificadas)
-                  </span>
-                </div>
-
                 <h2
                   id="pdp-modal-title"
                   style={{

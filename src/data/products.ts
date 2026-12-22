@@ -1,6 +1,5 @@
 import type {
   CategoryId,
-  CustomerReview,
   FaqItem,
   FilamentColor,
   MaterialSpecCard,
@@ -97,8 +96,6 @@ export const PRODUCTS: Product[] = [
     layerHeight: '0.12mm',
     printTimeHours: 1.8,
     leadTimeDays: '1 dia útil',
-    rating: 5.0,
-    reviewCount: 28,
     featuredRank: 1,
     isNew: true,
     description:
@@ -139,8 +136,6 @@ export const PRODUCTS: Product[] = [
     layerHeight: '0.12mm',
     printTimeHours: 1.6,
     leadTimeDays: '1 dia útil',
-    rating: 5.0,
-    reviewCount: 34,
     featuredRank: 2,
     isNew: true,
     description:
@@ -181,8 +176,6 @@ export const PRODUCTS: Product[] = [
     layerHeight: '0.12mm',
     printTimeHours: 1.2,
     leadTimeDays: '1 dia útil',
-    rating: 4.9,
-    reviewCount: 25,
     featuredRank: 3,
     isNew: true,
     description:
@@ -223,8 +216,6 @@ export const PRODUCTS: Product[] = [
     layerHeight: '0.12mm',
     printTimeHours: 1.1,
     leadTimeDays: '1 dia útil',
-    rating: 4.9,
-    reviewCount: 21,
     featuredRank: 4,
     isNew: true,
     description:
@@ -290,42 +281,6 @@ export const MATERIAL_SPECS: MaterialSpecCard[] = [
     finishType: 'Porcelana lisa sem camadas visíveis',
     idealFor: ['Esculturas e bustos', 'Miniaturas premium', 'Protótipos de alta precisão'],
     accentHex: '#A78BFA',
-  },
-];
-
-export const CUSTOMER_REVIEWS: CustomerReview[] = [
-  {
-    id: 'rev-1',
-    author: 'Rafael Mendonça',
-    city: 'São Luís, MA',
-    productName: 'Chaveiro Guaxinim Articulado',
-    rating: 5,
-    date: 'Há 3 dias',
-    comment:
-      'A cauda articulada do guaxinim é viciante de mexer e o contraste do preto com branco ficou muito limpo. Recebi rapidinho aqui no Renascença, super bem embalado.',
-    verified: true,
-  },
-  {
-    id: 'rev-2',
-    author: 'Camila Ferreira',
-    city: 'São Luís, MA',
-    productName: 'Chaveiro Gatinho Dourado',
-    rating: 5,
-    date: 'Há 1 semana',
-    comment:
-      'O dourado silk brilha demais pessoalmente! Comprei pra dar de presente junto com o cachorrinho branco e todo mundo perguntou onde tinha comprado.',
-    verified: true,
-  },
-  {
-    id: 'rev-3',
-    author: 'Lucas Andrade',
-    city: 'São Luís, MA',
-    productName: 'Chaveiro Cachorrinho Articulado',
-    rating: 5,
-    date: 'Há 2 semanas',
-    comment:
-      'O cachorrinho e a foca ficaram muito fofos e bem acabados nas patinhas e olhinhos. Entrega rápida aqui na Cohama e ainda peguei o desconto no Pix!',
-    verified: true,
   },
 ];
 
