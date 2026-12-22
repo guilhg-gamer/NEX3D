@@ -16,8 +16,10 @@ interface HeaderProps {
   onOpenCatalog: () => void;
   /** volta para a página inicial e rola até a âncora (ex.: '#materiais') */
   onGoHome: (anchor: string) => void;
-  /** está na página do catálogo: as âncoras da home precisam voltar para ela */
+  /** está na página do catálogo (destaca o link no menu) */
   onCatalogPage?: boolean;
+  /** está fora da home: as âncoras precisam voltar para ela */
+  awayFromHome?: boolean;
 }
 
 export function Header({
@@ -31,6 +33,7 @@ export function Header({
   onOpenCatalog,
   onGoHome,
   onCatalogPage = false,
+  awayFromHome = false,
 }: HeaderProps) {
   const cartPulsing = usePulseOnChange(cartCount);
   const wishPulsing = usePulseOnChange(wishlistCount);
@@ -49,7 +52,7 @@ export function Header({
   };
 
   const homeAnchor = (anchor: string) => (e: React.MouseEvent<HTMLAnchorElement>) => {
-    if (!onCatalogPage || !plainClick(e)) return;
+    if (!awayFromHome || !plainClick(e)) return;
     e.preventDefault();
     onGoHome(anchor);
   };

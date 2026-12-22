@@ -13,7 +13,14 @@ export const STORE_CONFIG = {
   instagramUrl: 'https://instagram.com/nex3d.oficial',
   /** abre a conversa direta (DM) com a loja: é por aqui que o cliente pede orçamento */
   instagramDmUrl: 'https://ig.me/m/nex3d.oficial',
-  email: 'contato@nex3d.com.br',
+  /** E-mail de contato da loja. Vazio = não aparece no site. (nex3d.com.br é de outra empresa: não usar.) */
+  email: '' as string,
+  /** Identificação exigida pelo Decreto 7.962/2013, art. 2º. Campo vazio não aparece no site. */
+  company: {
+    legalName: '', // razão social (ou nome completo, se pessoa física)
+    taxId: '', // CNPJ ou CPF
+    address: '', // endereço físico
+  } as { legalName: string; taxId: string; address: string },
   location: 'Exclusivo em São Luís — MA · Entrega local e retirada',
   cityShort: 'São Luís — MA',
   pixKey: 'contato@nex3d.com.br',

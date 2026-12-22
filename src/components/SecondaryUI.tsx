@@ -16,12 +16,13 @@ import {
   X,
 } from 'lucide-react';
 import { CUSTOMER_REVIEWS, FAQ_ITEMS } from '../data/products';
+import { LEGAL_DOCS, type LegalRoute } from '../data/legal';
 import { STORE_CONFIG } from '../data/storeConfig';
 import { useAnimatedPresence, usePulseOnChange } from '../hooks/useAnimatedPresence';
 import { hapticTap, spawnGlassRipple, useSwipeDownToClose } from '../hooks/useAndroidUX';
 import type { UserProfile } from '../services/api';
 import type { FilamentColor, Product } from '../types';
-import { buildWhatsAppUrl, formatBRL, getPixPrice } from '../utils/format';
+import { formatBRL, getPixPrice } from '../utils/format';
 
 /* -------------------- Avaliações & FAQ (com Accordion Suave) -------------------- */
 export function ReviewsAndFaq() {
@@ -541,7 +542,29 @@ export function MobileBottomNav({
 }
 
 /* -------------------- Footer Arquitetônico -------------------- */
-export function Footer() {
+interface FooterProps {
+  /** fora da home, as âncoras (#duvidas...) precisam voltar para ela */
+  awayFromHome: boolean;
+  onGoHome: (anchor: string) => void;
+  onOpenPage: (route: LegalRoute | '/catalogo') => void;
+}
+
+export function Footer({ awayFromHome, onGoHome, onOpenPage }: FooterProps) {
+  const { company } = STORE_CONFIG;
+  const plainClick = (e: React.MouseEvent) =>
+    e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey;
+  const homeAnchor = (anchor: string) => (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!awayFromHome || !plainClick(e)) return;
+    e.preventDefault();
+    onGoHome(anchor);
+  };
+  const openPage = (page: LegalRoute | '/catalogo') => (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!plainClick(e)) return;
+    e.preventDefault();
+    onOpenPage(page);
+  };
+  const identity = [company.legalName, company.taxId, company.address].filter(Boolean).join(' · ');
+
   return (
     <footer className="site-footer">
       <div className="container">
@@ -557,13 +580,13 @@ export function Footer() {
             </p>
             <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
               <a
-                href={buildWhatsAppUrl('Olá NEX3D! Gostaria de falar com o atendimento.')}
+                href={STORE_CONFIG.instagramDmUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn btn--primary btn--sm"
               >
                 <MessageCircle size={15} />
-                WhatsApp
+                Falar na DM
               </a>
               <a
                 href={STORE_CONFIG.instagramUrl}
@@ -580,9 +603,9 @@ export function Footer() {
           <div>
             <div className="footer-col__title">Loja</div>
             <div className="footer-links">
-              <a href="/catalogo">Toda a Coleção</a>
+              <a href="/catalogo" onClick={openPage('/catalogo')}>Toda a Coleção</a>
               <a href={STORE_CONFIG.instagramDmUrl} target="_blank" rel="noopener noreferrer">Orçamento sob medida (DM)</a>
-              <a href="#avaliacoes">Avaliações de Clientes</a>
+              <a href="/#avaliacoes" onClick={homeAnchor('#avaliacoes')}>Avaliações de Clientes</a>
             </div>
           </div>
 
@@ -590,10 +613,12 @@ export function Footer() {
             <div className="footer-col__title">Atendimento</div>
             <div className="footer-links">
               <a href="/suporte">Central de suporte · abrir chamado</a>
-              <a href="#duvidas">Perguntas Frequentes</a>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                <Mail size={14} /> {STORE_CONFIG.email}
-              </span>
+              <a href="/#duvidas" onClick={homeAnchor('#duvidas')}>Perguntas Frequentes</a>
+              {STORE_CONFIG.email && (
+                <a href={`mailto:${STORE_CONFIG.email}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                  <Mail size={14} /> {STORE_CONFIG.email}
+                </a>
+              )}
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                 <MapPin size={14} /> {STORE_CONFIG.location}
               </span>
@@ -625,6 +650,16 @@ export function Footer() {
             </div>
           </div>
         </div>
+
+        <nav className="footer-legal" aria-label="Páginas legais">
+          {LEGAL_DOCS.map((d) => (
+            <a key={d.route} href={d.route} onClick={openPage(d.route)}>
+              {d.label}
+            </a>
+          ))}
+        </nav>
+
+        {identity && <p className="footer-identity">{identity}</p>}
 
         <div className="footer-bottom">
           <span>© {new Date().getFullYear()} NEX3D. Ideias que ganham forma.</span>

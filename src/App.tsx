@@ -12,6 +12,8 @@ import {
 } from './components/ConversionSections';
 import { Header } from './components/Header';
 import { LaunchNotice } from './components/LaunchNotice';
+import { LegalPage } from './components/LegalPage';
+import { isLegalRoute, type LegalRoute } from './data/legal';
 import { isStoreOpen, LAUNCH_BLOCKED_MESSAGE } from './utils/launch';
 import { Hero } from './components/Hero';
 import { ProductCard } from './components/ProductCard';
@@ -76,7 +78,7 @@ function loadStorage<T>(key: string, fallback: T): T {
   }
 }
 
-type AppRoute = '/' | '/catalogo' | AccountRoute | '/pagamento' | '/pagamento-concluido' | '/suporte';
+type AppRoute = '/' | '/catalogo' | LegalRoute | AccountRoute | '/pagamento' | '/pagamento-concluido' | '/suporte';
 
 function readInitialRoute(): AppRoute {
   const path = window.location.pathname.replace(/\/+$/, '') || '/';
@@ -87,7 +89,8 @@ function readInitialRoute(): AppRoute {
     path === '/minha-conta' ||
     path === '/pagamento' ||
     path === '/pagamento-concluido' ||
-    path === '/suporte'
+    path === '/suporte' ||
+    isLegalRoute(path)
   ) {
     return path;
   }
@@ -493,7 +496,7 @@ export function App() {
       else openCatalogPage();
       return;
     }
-    if (route === '/catalogo') {
+    if (route !== '/') {
       goHomeTo(anchor);
       return;
     }
@@ -711,7 +714,7 @@ export function App() {
             setCart([]);
           }}
         />
-      ) : route !== '/' && route !== '/catalogo' ? (
+      ) : route !== '/' && route !== '/catalogo' && !isLegalRoute(route) ? (
         <AccountPage
           route={route}
           user={user}
@@ -775,6 +778,7 @@ export function App() {
         onOpenCatalog={openCatalogPage}
         onGoHome={goHomeTo}
         onCatalogPage={route === '/catalogo'}
+        awayFromHome={route !== '/'}
       />
 
       {route === '/catalogo' ? (
@@ -785,6 +789,8 @@ export function App() {
         >
           {catalogBrowser}
         </CatalogPage>
+      ) : isLegalRoute(route) ? (
+        <LegalPage route={route} onNavigate={navigateTo} />
       ) : (
       <main>
         <Hero
@@ -815,7 +821,7 @@ export function App() {
       </main>
       )}
 
-      <Footer />
+      <Footer awayFromHome={route !== '/'} onGoHome={goHomeTo} onOpenPage={navigateTo} />
 
       {/* Navegação Inferior Nativa Android */}
       <MobileBottomNav
