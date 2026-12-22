@@ -114,6 +114,8 @@ function ensureSchema(db) {
             FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
           )
         `),
+        // a loja não usa mais a idade: apaga o que contas antigas tinham guardado (LGPD, 22/12/2026)
+        db.prepare('UPDATE users SET age = NULL WHERE age IS NOT NULL'),
       ])
       .catch((err) => {
         schemaPromise = null;

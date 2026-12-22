@@ -56,7 +56,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
         },
         paragraphs: [
           'Não vendemos os seus dados e não usamos este site para publicidade direcionada.',
-          'Não pedimos mais a idade no cadastro. Contas criadas até 22/12/2026 podem ter essa informação guardada, e você pode pedir para apagá-la.',
+          'Não pedimos a idade no cadastro. As idades informadas em contas antigas foram apagadas.',
         ],
       },
       {
