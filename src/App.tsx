@@ -2,8 +2,6 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react
 import { CheckCircle2, ChevronDown, Loader2, SlidersHorizontal } from 'lucide-react';
 import type { AccountRoute } from './components/AccountPage';
 import type { Recepcao } from './components/BoasVindas';
-import { CatalogPage } from './components/CatalogPage';
-import { CartDrawer } from './components/CartDrawer';
 import {
   BestSellersRail,
   CategoryTiles,
@@ -15,24 +13,21 @@ import { DesenhoSecao } from './components/DesenhoSecao';
 import { Header } from './components/Header';
 import { LaunchNotice } from './components/LaunchNotice';
 import { LiquidGlass } from './components/LiquidGlass';
-import { LegalPage } from './components/LegalPage';
-import { isLegalRoute, type LegalRoute } from './data/legal';
+import { isLegalRoute, type LegalRoute } from './data/legalRoutes';
 import { isStoreOpen, LAUNCH_BLOCKED_MESSAGE } from './utils/launch';
 import { Hero } from './components/Hero';
 import { ProductCard } from './components/ProductCard';
-import { ProductModal } from './components/ProductModal';
 import {
   Footer,
   MobileBottomNav,
   FaqSection,
-  SearchModal,
-  WishlistModal,
 } from './components/SecondaryUI';
 import type { TransparentCheckoutSummary } from './components/TransparentCheckoutPage';
 import { CATEGORIES, PRODUCTS } from './data/products';
 import { useAnimatedPresence } from './hooks/useAnimatedPresence';
 import { useGlobalScrollReveal } from './hooks/useAndroidUX';
 import { api, type UserProfile } from './services/api';
+import { preguica, quandoSobrarTempo } from './utils/preguica';
 import type {
   CartItem,
   CategoryId,
@@ -42,6 +37,15 @@ import type {
   Product,
   ProductSize,
 } from './types';
+
+// Abrem com um toque: ficam fora do primeiro carregamento e chegam assim que a página aparece.
+const CatalogPage = preguica(() => import('./components/CatalogPage').then((m) => m.CatalogPage));
+const LegalPage = preguica(() => import('./components/LegalPage').then((m) => m.LegalPage));
+const ProductModal = preguica(() => import('./components/ProductModal').then((m) => m.ProductModal));
+const CartDrawer = preguica(() => import('./components/CartDrawer').then((m) => m.CartDrawer));
+const SearchModal = preguica(() => import('./components/Modais').then((m) => m.SearchModal));
+const WishlistModal = preguica(() => import('./components/Modais').then((m) => m.WishlistModal));
+const EXTRAS = [ProductModal, CartDrawer, SearchModal, WishlistModal, CatalogPage, LegalPage];
 
 // A vitrine não precisa baixar nem executar os fluxos de conta e pagamento.
 const AccountPage = lazy(() => import('./components/AccountPage').then(m => ({ default: m.AccountPage })));
@@ -163,6 +167,19 @@ export function App() {
       // ignora
     }
   }, [wishlist]);
+
+  // Janelas (produto, sacola, busca, favoritos): montadas depois que a página abriu,
+  // ou na hora, se a pessoa tocar antes disso
+  const [extras, setExtras] = useState(false);
+  useEffect(
+    () =>
+      quandoSobrarTempo(() => {
+        Promise.all(EXTRAS.map((e) => e.baixar()))
+          .then(() => setExtras(true))
+          .catch(() => {});
+      }),
+    []
+  );
 
   // Tela de boas-vindas: só ao criar a conta ou entrar, não a cada visita
   const [welcome, setWelcome] = useState<Recepcao | null>(null);
@@ -806,6 +823,7 @@ export function App() {
       />
 
       {route === '/catalogo' ? (
+        <Suspense fallback={<main style={{ minHeight: '100vh' }} />}>
         <CatalogPage
           total={PRODUCTS.length}
           shown={filteredProducts.length}
@@ -813,8 +831,11 @@ export function App() {
         >
           {catalogBrowser}
         </CatalogPage>
+        </Suspense>
       ) : isLegalRoute(route) ? (
-        <LegalPage route={route} onNavigate={navigateTo} />
+        <Suspense fallback={<main style={{ minHeight: '100vh' }} />}>
+          <LegalPage route={route} onNavigate={navigateTo} />
+        </Suspense>
       ) : (
       <main>
         <Hero
@@ -866,41 +887,57 @@ export function App() {
       />
 
       {/* Modais e Drawers */}
-      <ProductModal
-        product={activeProduct?.product ?? null}
-        initialColor={activeProduct?.color}
-        isWishlisted={activeProduct ? wishlist.includes(activeProduct.product.id) : false}
-        onToggleWishlist={toggleWishlist}
-        onClose={() => setActiveProduct(null)}
-        onAddToCart={addConfiguredToCart}
-      />
+      {(extras || activeProduct) && (
+        <Suspense fallback={null}>
+          <ProductModal
+            product={activeProduct?.product ?? null}
+            initialColor={activeProduct?.color}
+            isWishlisted={activeProduct ? wishlist.includes(activeProduct.product.id) : false}
+            onToggleWishlist={toggleWishlist}
+            onClose={() => setActiveProduct(null)}
+            onAddToCart={addConfiguredToCart}
+          />
+        </Suspense>
+      )}
 
-      <CartDrawer
-        open={cartOpen}
-        user={user}
-        items={cart}
-        onClose={() => setCartOpen(false)}
-        onUpdateQty={updateCartQty}
-        onRemoveItem={removeCartItem}
-        onRequireAuth={handleRequireAuth}
-        onProceedCheckout={handleOpenTransparentCheckout}
-        onNotify={notify}
-      />
+      {(extras || cartOpen) && (
+        <Suspense fallback={null}>
+          <CartDrawer
+            open={cartOpen}
+            user={user}
+            items={cart}
+            onClose={() => setCartOpen(false)}
+            onUpdateQty={updateCartQty}
+            onRemoveItem={removeCartItem}
+            onRequireAuth={handleRequireAuth}
+            onProceedCheckout={handleOpenTransparentCheckout}
+            onNotify={notify}
+          />
+        </Suspense>
+      )}
 
-      <SearchModal
-        open={searchOpen}
-        products={PRODUCTS}
-        onClose={() => setSearchOpen(false)}
-        onSelectProduct={(product, color) => setActiveProduct({ product, color })}
-      />
+      {(extras || searchOpen) && (
+        <Suspense fallback={null}>
+          <SearchModal
+            open={searchOpen}
+            products={PRODUCTS}
+            onClose={() => setSearchOpen(false)}
+            onSelectProduct={(product, color) => setActiveProduct({ product, color })}
+          />
+        </Suspense>
+      )}
 
-      <WishlistModal
-        open={wishlistOpen}
-        products={wishlistedProducts}
-        onClose={() => setWishlistOpen(false)}
-        onRemove={toggleWishlist}
-        onSelectProduct={(product, color) => setActiveProduct({ product, color })}
-      />
+      {(extras || wishlistOpen) && (
+        <Suspense fallback={null}>
+          <WishlistModal
+            open={wishlistOpen}
+            products={wishlistedProducts}
+            onClose={() => setWishlistOpen(false)}
+            onRemove={toggleWishlist}
+            onSelectProduct={(product, color) => setActiveProduct({ product, color })}
+          />
+        </Suspense>
+      )}
 
       {isStoreOpen() ? (
         <WelcomeCoupon enabled={route === '/'} onNotify={notify} />

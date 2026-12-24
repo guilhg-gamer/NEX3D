@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
 import { SAO_LUIS_BAIRROS } from '../data/bairros';
-import { LEGAL_UPDATED_AT } from '../data/legal';
+import { LEGAL_UPDATED_AT } from '../data/legalRoutes';
 import { hapticTap, spawnGlassRipple } from '../hooks/useAndroidUX';
 import { LegalConsent, LegalNote, PrivacyLink, TermsLink } from './LegalConsent';
 import { api, type OrderRecord, type UserProfile } from '../services/api';

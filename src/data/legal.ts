@@ -1,3 +1,4 @@
+import { LEGAL_LABELS, type LegalRoute } from './legalRoutes';
 import { STORE_CONFIG } from './storeConfig';
 
 /**
@@ -5,8 +6,6 @@ import { STORE_CONFIG } from './storeConfig';
  * worker/support.js, localStorage do App). Mudou o que o site coleta? Atualize aqui.
  * Dados da empresa: src/data/storeConfig.ts → company.
  */
-export type LegalRoute = '/privacidade' | '/termos' | '/cookies' | '/trocas';
-
 export interface LegalSection {
   title: string;
   paragraphs?: string[];
@@ -22,15 +21,13 @@ export interface LegalDoc {
   sections: LegalSection[];
 }
 
-export const LEGAL_UPDATED_AT = '22/12/2026';
-
 const { brandName, instagramHandle, cityShort } = STORE_CONFIG;
 const CHANNELS = `pela Central de suporte do site (para quem tem conta) ou pela mensagem direta do Instagram ${instagramHandle}`;
 
 export const LEGAL_DOCS: LegalDoc[] = [
   {
     route: '/privacidade',
-    label: 'Política de Privacidade',
+    label: LEGAL_LABELS['/privacidade'],
     title: 'Política de Privacidade',
     intro: `Aqui explicamos quais dados pessoais a ${brandName} usa, para quê, com quem compartilha e como você exerce os seus direitos, conforme a Lei Geral de Proteção de Dados (LGPD, Lei nº 13.709/2018).`,
     sections: [
@@ -120,7 +117,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
   },
   {
     route: '/termos',
-    label: 'Termos de Uso',
+    label: LEGAL_LABELS['/termos'],
     title: 'Termos de Uso',
     intro: `Estas são as regras para usar o site e comprar na ${brandName}. Elas não diminuem nenhum direito que o Código de Defesa do Consumidor garante a você.`,
     sections: [
@@ -188,7 +185,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
   },
   {
     route: '/cookies',
-    label: 'Política de Cookies',
+    label: LEGAL_LABELS['/cookies'],
     title: 'Política de Cookies',
     intro: 'Cookies e memória do navegador são pequenas informações guardadas no seu aparelho. Usamos somente o necessário para a loja funcionar.',
     sections: [
@@ -236,7 +233,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
   },
   {
     route: '/trocas',
-    label: 'Trocas e Reembolso',
+    label: LEGAL_LABELS['/trocas'],
     title: 'Trocas e Reembolso',
     intro: 'Comprou e mudou de ideia, ou a peça chegou com problema? Veja os seus direitos e como pedir. Esta política segue o Código de Defesa do Consumidor (CDC, Lei nº 8.078/1990) e o Decreto nº 7.962/2013.',
     sections: [
@@ -281,7 +278,3 @@ export const LEGAL_DOCS: LegalDoc[] = [
     ],
   },
 ];
-
-export function isLegalRoute(path: string): path is LegalRoute {
-  return LEGAL_DOCS.some((d) => d.route === path);
-}

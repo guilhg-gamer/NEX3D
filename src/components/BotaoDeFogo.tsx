@@ -124,7 +124,8 @@ void main(){
   gl_FragColor=vec4(cor*fim,alfa*fim);
 }`;
 
-function acender(canvas: HTMLCanvasElement, botao: HTMLElement): (() => void) | null {
+/** Compila o fogo sem travar a página: só pergunta se ficou pronto quando a placa avisa. */
+async function preparar(canvas: HTMLCanvasElement, vivo: () => boolean) {
   const gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, powerPreference: 'low-power' });
   if (!gl) return null;
   const parte = (tipo: number, codigo: string) => {
@@ -137,7 +138,15 @@ function acender(canvas: HTMLCanvasElement, botao: HTMLElement): (() => void) | 
   gl.attachShader(prog, parte(gl.VERTEX_SHADER, VERT));
   gl.attachShader(prog, parte(gl.FRAGMENT_SHADER, FRAG));
   gl.linkProgram(prog);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
+  const paralelo = gl.getExtension('KHR_parallel_shader_compile');
+  while (paralelo && vivo() && !gl.getProgramParameter(prog, paralelo.COMPLETION_STATUS_KHR)) {
+    await new Promise((r) => window.setTimeout(r, 16));
+  }
+  if (!vivo() || !gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
+  return { gl, prog };
+}
+
+function acender({ gl, prog }: { gl: WebGLRenderingContext; prog: WebGLProgram }, canvas: HTMLCanvasElement, botao: HTMLElement): () => void {
   gl.useProgram(prog);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
@@ -197,6 +206,7 @@ function acender(canvas: HTMLCanvasElement, botao: HTMLElement): (() => void) | 
     pintar();
   };
   const sync = () => {
+    botao.toggleAttribute('data-dorme', !visivel || document.hidden);
     cancelAnimationFrame(raf);
     raf = 0;
     antes = 0;
@@ -296,8 +306,13 @@ export function BotaoDeFogo({ href, className, onClick, children }: BotaoDeFogoP
     const canvas = tela.current;
     if (!caixa.current || !el || !canvas) return;
     const soltar = ligarToqueDeVidro(caixa.current);
-    const apagar = acender(canvas, el);
+    let vivo = true;
+    let apagar: (() => void) | undefined;
+    preparar(canvas, () => vivo).then((fogo) => {
+      if (fogo && vivo) apagar = acender(fogo, canvas, el);
+    });
     return () => {
+      vivo = false;
       soltar();
       apagar?.();
     };

@@ -1,6 +1,7 @@
 import { useEffect, type MouseEvent } from 'react';
 import { ArrowLeft } from 'lucide-react';
-import { LEGAL_DOCS, LEGAL_UPDATED_AT, type LegalRoute } from '../data/legal';
+import { LEGAL_DOCS } from '../data/legal';
+import { LEGAL_UPDATED_AT, type LegalRoute } from '../data/legalRoutes';
 import { STORE_CONFIG } from '../data/storeConfig';
 
 interface LegalPageProps {

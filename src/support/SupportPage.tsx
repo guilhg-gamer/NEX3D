@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import './support.css';
 import { LegalConsent, PrivacyLink } from '../components/LegalConsent';
-import { LEGAL_UPDATED_AT } from '../data/legal';
+import { LEGAL_UPDATED_AT } from '../data/legalRoutes';
 import { api, type OrderRecord, type UserProfile } from '../services/api';
 import { buildWhatsAppUrl, formatBRL, formatOrderDate, parseOrderUtcMs } from '../utils/format';
 import { supportApi, SupportApiError, type SupportCategory, type SupportMessage, type SupportTicket } from './supportApi';

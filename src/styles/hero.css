@@ -461,6 +461,11 @@
   animation: foguinhoPisca 3.6s linear infinite;
 }
 
+[data-dorme] .foguinho,
+[data-dorme] .foguinho__olhos {
+  animation-play-state: paused;
+}
+
 @keyframes foguinhoGinga {
   from { transform: rotate(-5deg) scaleY(0.96); }
   to { transform: rotate(5deg) scaleY(1.05); }

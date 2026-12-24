@@ -180,10 +180,11 @@ export function HeroPrint() {
         </picture>
         <div className="hero-print">
           <div className="hero-print__float">
-            <img className="hero-print__guide" src={MARK} alt="" draggable={false} />
+            <img className="hero-print__guide" crossOrigin="anonymous" src={MARK} alt="" draggable={false} />
             <div className="hero-print__body">
               <img
                 className="hero-print__mark"
+                crossOrigin="anonymous"
                 src={MARK}
                 alt=""
                 width={720}
