@@ -11,6 +11,7 @@ import {
   HowItWorks,
   WelcomeCoupon,
 } from './components/ConversionSections';
+import { DesenhoSecao } from './components/DesenhoSecao';
 import { Header } from './components/Header';
 import { LaunchNotice } from './components/LaunchNotice';
 import { LiquidGlass } from './components/LiquidGlass';
@@ -830,6 +831,9 @@ export function App() {
         />
 
         <CategoryTiles products={PRODUCTS} onSelectCategory={handleSelectCategory} />
+
+        {/* Desenho técnico que se desenha sozinho */}
+        <DesenhoSecao products={PRODUCTS} onOpenProduct={(p) => setActiveProduct({ product: p, color: p.colors[0] })} />
 
         {/* Como funciona */}
         <HowItWorks />

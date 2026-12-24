@@ -8,6 +8,7 @@ import './styles/hero.css';
 import './styles/catalog.css';
 import './styles/sections.css';
 import './styles/vitrine.css';
+import './styles/desenho.css';
 import './styles/vidro.css';
 import { App } from './App';
 import { installZoomLock } from './hooks/useAndroidUX';
