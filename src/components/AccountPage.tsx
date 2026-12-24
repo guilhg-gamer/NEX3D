@@ -201,11 +201,6 @@ export function AccountPage({
       });
       hapticTap([12, 24, 16]);
       setPassword('');
-      onNotify(
-        postAuthCheckout
-          ? `Conta criada, ${res.user.name.split(' ')[0]}! Indo para o pagamento...`
-          : `Conta criada! Bem-vindo(a), ${res.user.name.split(' ')[0]}!`
-      );
       onAuthSuccess(res.user, res.wishlist);
     } catch (err) {
       hapticTap([20, 40, 20]);
@@ -223,11 +218,6 @@ export function AccountPage({
       const res = await api.login({ email, password });
       hapticTap([12, 24, 16]);
       setPassword('');
-      onNotify(
-        postAuthCheckout
-          ? `Olá, ${res.user.name.split(' ')[0]}! Indo para o pagamento...`
-          : `Olá de volta, ${res.user.name.split(' ')[0]}!`
-      );
       onAuthSuccess(res.user, res.wishlist);
     } catch (err) {
       hapticTap([20, 40, 20]);

@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, ChevronDown, Loader2, SlidersHorizontal } from 'lucide-react';
 import type { AccountRoute } from './components/AccountPage';
+import type { Recepcao } from './components/BoasVindas';
 import { CatalogPage } from './components/CatalogPage';
 import { CartDrawer } from './components/CartDrawer';
 import {
@@ -43,6 +44,7 @@ import type {
 
 // A vitrine não precisa baixar nem executar os fluxos de conta e pagamento.
 const AccountPage = lazy(() => import('./components/AccountPage').then(m => ({ default: m.AccountPage })));
+const BoasVindas = lazy(() => import('./components/BoasVindas').then(m => ({ default: m.BoasVindas })));
 const PaymentSuccessPage = lazy(() => import('./components/PaymentSuccessPage').then(m => ({ default: m.PaymentSuccessPage })));
 const TransparentCheckoutPage = lazy(() => import('./components/TransparentCheckoutPage').then(m => ({ default: m.TransparentCheckoutPage })));
 const DeliveryStep = lazy(() => import('./components/DeliveryStep').then(m => ({ default: m.DeliveryStep })));
@@ -160,6 +162,14 @@ export function App() {
       // ignora
     }
   }, [wishlist]);
+
+  // Tela de boas-vindas: só ao criar a conta ou entrar, não a cada visita
+  const [welcome, setWelcome] = useState<Recepcao | null>(null);
+  const closeWelcome = useCallback(() => setWelcome(null), []);
+  useEffect(() => {
+    if (user || (route !== '/entrar' && route !== '/criar-conta')) return;
+    import('./components/BoasVindas').then((m) => m.prepararBoasVindas()).catch(() => {});
+  }, [route, user]);
 
   // Carrega sessão autenticada do banco SQLite ao abrir o site
   useEffect(() => {
@@ -736,6 +746,7 @@ export function App() {
           }
           onAuthSuccess={(loggedUser, serverWishlist) => {
             setUser(loggedUser);
+            setWelcome({ nome: loggedUser.name, rapida: postAuthCheckout });
             const merged = Array.from(new Set([...serverWishlist, ...wishlist]));
             setWishlist(merged);
             api.syncWishlist(merged).catch(() => {});
@@ -896,6 +907,12 @@ export function App() {
       )}
 
       </Suspense>
+
+      {welcome && (
+        <Suspense fallback={null}>
+          <BoasVindas {...welcome} onClose={closeWelcome} />
+        </Suspense>
+      )}
 
       {toastPresence.rendered && (
         <div
