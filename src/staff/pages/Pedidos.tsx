@@ -8,6 +8,7 @@ import {
   CreditCard,
   ExternalLink,
   FileText,
+  Ruler,
   MapPin,
   MessageCircle,
   Phone,
@@ -17,6 +18,7 @@ import {
   User,
 } from 'lucide-react';
 import type { PageProps } from '../StaffApp';
+import { FichaDaPeca, temFicha } from '../FichaDaPeca';
 import { staffApi, type OrderDetail, type OrderEvent, type OrderSummary, type StageId } from '../staffApi';
 import {
   Empty,
@@ -204,6 +206,7 @@ function OrderPanel({
   const [reason, setReason] = useState('');
   const [note, setNote] = useState('');
   const [noteSaved, setNoteSaved] = useState(false);
+  const [ficha, setFicha] = useState<{ sku: string; name: string } | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -365,6 +368,7 @@ function OrderPanel({
                   {it.sku && <span className="sx-mono">{it.sku}</span>}
                 </span>
                 {it.isCustomQuote && it.customSpecs && <p className="sx-specs-box">{it.customSpecs}</p>}
+                {temFicha(it.sku) && <button type="button" className="sx-link" onClick={() => setFicha(it)}><Ruler size={14} /> Ver desenho da peça</button>}
               </div>
               <span className="sx-item-price">{fmtBRL(it.unitPrice * it.quantity)}</span>
             </li>
@@ -411,6 +415,12 @@ function OrderPanel({
         {o.staffNotes && (<><h2>Observação</h2><p>{o.staffNotes}</p></>)}
         <p className="sx-print-total">Total {fmtBRL(o.total)}</p>
       </div>
+
+      {ficha && (
+        <Modal title={ficha.name} onClose={() => setFicha(null)} tamanho="ficha">
+          <FichaDaPeca sku={ficha.sku} />
+        </Modal>
+      )}
 
       {cancelOpen && (
         <Modal title={`Cancelar ${o.code}`} onClose={() => setCancelOpen(false)}>

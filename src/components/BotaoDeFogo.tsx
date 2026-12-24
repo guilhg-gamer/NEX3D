@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode, type MouseEvent } from 'react';
 import { ligarToqueDeVidro } from '../utils/toqueDeVidro';
 import { prefersCalm } from '../utils/motion';
 
@@ -292,7 +292,7 @@ export function Foguinho() {
 interface BotaoDeFogoProps {
   href: string;
   className: string;
-  onClick: () => void;
+  onClick: (e: MouseEvent<HTMLAnchorElement>) => void;
   children: ReactNode;
 }
 

@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, ArrowRight, Clock3, PackageCheck } from 'lucide-react';
 import type { PageProps } from '../StaffApp';
+import { BotaoDeFogo, Foguinho } from '../../components/BotaoDeFogo';
+import { LiquidGlass } from '../../components/LiquidGlass';
+import { FichaDaPeca } from '../FichaDaPeca';
 import { staffApi, type Overview, type StageId } from '../staffApi';
 import { BarList, ChartCard, ColumnChart, SERIES } from '../charts';
 import { Empty, ErrorNote, Kpi, Loading, StageBadge, fmtBRL, fmtDay, timeAgo } from '../ui';
@@ -37,6 +40,7 @@ export function InicioPage({ me, counts, go, onAuthLost }: PageProps) {
   if (error) return <ErrorNote message={error} onRetry={load} />;
   if (!data) return <Loading />;
   const c = counts || data.counts;
+  const novos = c?.novo || 0;
   const f = data.finance;
   const hoje = new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Fortaleza', weekday: 'long', day: 'numeric', month: 'long' });
   const metaPct = f && f.monthlyGoal > 0 ? Math.min(100, (f.mes.entradas / f.monthlyGoal) * 100) : 0;
@@ -44,13 +48,33 @@ export function InicioPage({ me, counts, go, onAuthLost }: PageProps) {
   return (
     <div className="sx-page">
       <div className="sx-hello">
-        <h2>{saudacao()}, {me.name.split(' ')[0]}</h2>
-        <p>{hoje}</p>
+        <div>
+          <h2>{saudacao()}, {me.name.split(' ')[0]}</h2>
+          <p>{hoje}</p>
+        </div>
+        <BotaoDeFogo
+          href="/colaborador/pedidos"
+          className="hero-cta hero-cta--solid"
+          onClick={(e) => {
+            if (e.ctrlKey || e.metaKey || e.shiftKey) return; // abrir em outra aba continua valendo
+            e.preventDefault();
+            go('pedidos', novos ? 'novo' : '');
+          }}
+        >
+          <span className="hero-cta__icon hero-cta__icon--fogo" aria-hidden="true">
+            <Foguinho />
+          </span>
+          <span className="hero-cta__label">{novos ? `${novos} ${novos === 1 ? 'pedido novo' : 'pedidos novos'}` : 'Ver os pedidos'}</span>
+          <span className="hero-cta__go">
+            <ArrowRight size={16} strokeWidth={2.6} className="hero-cta__arrow" />
+          </span>
+        </BotaoDeFogo>
       </div>
 
       <section className="sx-fila" aria-label="Fila de pedidos">
         {FILA.map((s) => (
-          <button key={s.id} type="button" className={`sx-fila-item sx-fila-${s.id}${(c?.[s.id] || 0) > 0 && s.id === 'novo' ? ' is-hot' : ''}`} onClick={() => go('pedidos', s.id)}>
+          <button key={s.id} type="button" className={`sx-fila-item sx-fila-${s.id}${(c?.[s.id] || 0) > 0 && s.id === 'novo' ? ' is-hot' : ''}`} data-glass-host="" onClick={() => go('pedidos', s.id)}>
+            <LiquidGlass kind="cartao" />
             <strong>{c?.[s.id] || 0}</strong>
             <span>{s.label}</span>
           </button>
@@ -158,6 +182,13 @@ export function InicioPage({ me, counts, go, onAuthLost }: PageProps) {
           </section>
         )}
       </div>
+
+      <section className="sx-card">
+        <header className="sx-card-head">
+          <div><h3>Fichas das peças</h3><p>Medidas, camada, peso e tempo de impressão</p></div>
+        </header>
+        <FichaDaPeca />
+      </section>
     </div>
   );
 }

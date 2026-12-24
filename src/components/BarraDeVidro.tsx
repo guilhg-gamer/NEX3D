@@ -67,7 +67,8 @@ export const canBendBackdrop = () => {
   return Boolean(brands?.some((b) => b.brand === 'Chromium'));
 };
 
-export function BarraDeVidro() {
+/** `leve`: sem o motor em WebGL no iPhone; fica o vidro em CSS (telas de trabalho, com muita coisa atrás). */
+export function BarraDeVidro({ leve = false }: { leve?: boolean }) {
   const ref = useRef<HTMLSpanElement>(null);
   const id = `vidro${useId().replace(/[^\w-]/g, '')}`;
   const [bends] = useState(canBendBackdrop);
@@ -78,6 +79,7 @@ export function BarraDeVidro() {
     if (!el) return;
     let timer = 0;
     if (!canBendBackdrop()) {
+      if (leve) return;
       const rest = () => {
         window.clearTimeout(timer);
         delete el.dataset.parada;
@@ -116,7 +118,7 @@ export function BarraDeVidro() {
       observer.disconnect();
       window.clearTimeout(timer);
     };
-  }, []);
+  }, [leve]);
 
   useEffect(() => {
     const bar = ref.current?.parentElement;
@@ -131,7 +133,7 @@ export function BarraDeVidro() {
       data-entorta={bends || undefined}
       style={map ? { backdropFilter: `url(#${id}) saturate(1.6)` } : undefined}
     >
-      {!bends && (
+      {!bends && !leve && (
         <span className="barra-vidro__motor" data-glass-host="">
           <LiquidGlass kind="lamina" />
         </span>

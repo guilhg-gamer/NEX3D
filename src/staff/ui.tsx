@@ -1,6 +1,18 @@
-import { useEffect, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import type { StageId } from './staffApi';
+import { ligarToqueDeVidro } from '../utils/toqueDeVidro';
+
+/** botões que ganham o toque de gel sem precisar mudar cada página */
+const COM_GEL = '.sx-btn:not(:disabled), .sx-icon-btn, .sx-tab, .sx-seg button, .sx-fila-item, .sx-order-card, .sx-sup-chip, .sx-sup-order';
+export function useToqueDeGel() {
+  const soltar = useRef<(() => void) | undefined>(undefined);
+  return useCallback((el: HTMLElement | null) => {
+    soltar.current?.();
+    soltar.current = el ? ligarToqueDeVidro(el, COM_GEL) : undefined;
+  }, []);
+}
 
 // ---------- formatação (pt-BR, fuso de São Luís)
 const TZ = 'America/Fortaleza'; // mesmo fuso de São Luís (UTC−3, sem horário de verão)
@@ -93,15 +105,17 @@ export function StageBadge({ stage, label }: { stage: StageId; label: string }) 
   return <span className={`sx-badge sx-tone-${STAGE_TONE[stage] || 'muted'}`}>{label}</span>;
 }
 
-export function Modal({ title, onClose, children, wide = false }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+export function Modal({ title, onClose, children, wide = false, tamanho }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; tamanho?: 'ficha' }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
-  return (
-    <div className="sx-modal-back" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`sx-modal${wide ? ' sx-modal--wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
+  const gel = useToqueDeGel();
+  // direto no corpo da página: assim nenhuma barra fica por cima da janela
+  return createPortal(
+    <div className="sx-modal-back" ref={gel} role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className={`sx-modal${wide ? ' sx-modal--wide' : ''}${tamanho ? ` sx-modal--${tamanho}` : ''}`} role="dialog" aria-modal="true" aria-label={title}>
         <header className="sx-modal-head">
           <h2>{title}</h2>
           <button type="button" className="sx-icon-btn" onClick={onClose} aria-label="Fechar">
@@ -110,7 +124,8 @@ export function Modal({ title, onClose, children, wide = false }: { title: strin
         </header>
         <div className="sx-modal-body">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 

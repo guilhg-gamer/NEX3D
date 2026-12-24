@@ -1,0 +1,352 @@
+/* Área do colaborador com o visual da loja: vidro líquido, toque de gel, fogo e desenho técnico.
+   Vem depois de staff.css e só muda aparência.
+   Os cartões não usam backdrop-filter: atrás deles o fundo é liso (nada a desfocar), isso custaria
+   rolagem no celular e prenderia as janelas (position: fixed) abertas de dentro deles. */
+.sx-body {
+  --sx-bg: #050914;
+  --sx-surface: rgb(17 26 50 / 0.66);
+  --sx-surface-2: rgb(34 48 84 / 0.5);
+  --sx-campo: rgb(3 6 14 / 0.56);
+  --sx-solido: #0f1730;
+  --sx-line: rgb(190 215 255 / 0.13);
+  --sx-line-2: rgb(190 215 255 / 0.24);
+  --sx-ink-2: #bcc8de;
+  --sx-ink-3: #95a2bb;
+  --sx-radius: 20px;
+  --sx-brilho:
+    inset 0 1.5px 1px rgb(255 255 255 / 0.32),
+    inset 1.5px 0 1px rgb(255 255 255 / 0.1),
+    inset 0 -1.5px 2px rgb(143 216 255 / 0.2);
+  --sx-luz: linear-gradient(155deg, rgb(255 255 255 / 0.12), rgb(255 255 255 / 0.015) 34%, rgb(255 255 255 / 0) 70%, rgb(143 216 255 / 0.08));
+}
+
+/* ---------- fundo: luz azul e curvas de camada, como na abertura da loja */
+.sx-shell,
+.sx-auth {
+  position: relative;
+  isolation: isolate;
+}
+.sx-auth { background: none; }
+
+.sx-fundo {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  background:
+    radial-gradient(52rem 34rem at 4% -8%, rgb(0 102 255 / 0.5), transparent 70%),
+    radial-gradient(44rem 34rem at 104% 22%, rgb(0 174 255 / 0.26), transparent 70%),
+    radial-gradient(56rem 36rem at 62% 116%, rgb(76 69 255 / 0.36), transparent 70%),
+    var(--sx-bg);
+  pointer-events: none;
+}
+.sx-fundo::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-radial-gradient(ellipse 62% 78% at 82% 12%, transparent 0 25px, rgb(143 216 255 / 0.13) 26px, transparent 27px);
+  -webkit-mask-image: radial-gradient(ellipse 80% 90% at 82% 12%, #000 10%, transparent 78%);
+  mask-image: radial-gradient(ellipse 80% 90% at 82% 12%, #000 10%, transparent 78%);
+}
+
+/* ---------- títulos com a letra da marca */
+.sx-body .sx-top-title h1,
+.sx-body .sx-hello h2,
+.sx-body .sx-auth-title,
+.sx-body .sx-modal-head h2 {
+  font-family: var(--font-brand);
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1.15;
+}
+.sx-body .sx-top-title h1 { font-size: 1rem; }
+.sx-body .sx-hello h2 { font-size: clamp(1.2rem, 2.4vw, 1.9rem); overflow-wrap: anywhere; }
+.sx-body .sx-auth-title { font-size: 1.5rem; }
+.sx-body .sx-modal-head h2 { font-size: 0.95rem; overflow-wrap: anywhere; }
+
+/* ---------- menu lateral, barra de cima e barra de baixo: BarraDeVidro */
+.sx-shell { grid-template-columns: 264px minmax(0, 1fr); }
+.sx-side,
+.sx-top,
+.sx-tabbar {
+  isolation: isolate;
+  background: none;
+  border: 0;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: 0 18px 36px -18px rgb(0 0 0 / 0.7);
+}
+.sx-side {
+  top: 14px;
+  height: calc(100dvh - 28px);
+  margin: 14px 0 14px 14px;
+  border-radius: 26px;
+}
+.sx-top {
+  top: 14px;
+  margin: 14px 28px 0;
+  padding: 10px 10px 10px 22px;
+  border-radius: 22px;
+}
+.sx-content { padding-top: 22px; overflow-x: clip; }
+.sx-page { grid-template-columns: minmax(0, 1fr); }
+/* Financeiro: os blocos vêm dentro de uma caixa só */
+.sx-page > div:has(> .sx-finance-strip) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.sx-nav { gap: 6px; }
+.sx-nav-item { isolation: isolate; border-radius: 14px; touch-action: manipulation; }
+.sx-nav-item:hover,
+.sx-nav-item.is-active { background: none; color: #fff; }
+.sx-nav-item.is-active::before { display: none; }
+.sx-nav-item.is-active > .toque-vidro {
+  background: linear-gradient(180deg, #1a75ff, #0058e6);
+  border-color: rgb(160 210 255 / 0.55);
+  box-shadow: inset 0 1.5px 1px rgb(255 255 255 / 0.5), inset 0 -1.5px 2px rgb(143 216 255 / 0.5), 0 10px 22px -12px rgb(0 102 255 / 0.9);
+}
+
+/* ---------- toque de gel em todos os botões (a pílula nasce no primeiro toque) */
+.sx-body :is(.sx-btn, .sx-icon-btn, .sx-tab, .sx-seg button, .sx-fila-item, .sx-order-card, .sx-sup-chip, .sx-sup-order, .sx-tabbar button) {
+  position: relative;
+  isolation: isolate;
+  -webkit-tap-highlight-color: transparent;
+}
+.sx-body [data-sobre]:not(.sx-nav-item.is-active) > .toque-vidro {
+  background-color: rgb(255 255 255 / 0.09);
+  border-color: rgb(207 234 255 / 0.42);
+  box-shadow: inset 0 1.5px 1px rgb(255 255 255 / 0.4), inset 0 -1.5px 2px rgb(143 216 255 / 0.32);
+}
+.sx-body [data-toque]:not(.sx-nav-item.is-active) > .toque-vidro {
+  background-color: rgb(255 255 255 / 0.12);
+  border-color: rgb(207 234 255 / 0.55);
+  box-shadow: inset 0 1.5px 1px rgb(255 255 255 / 0.5), inset 0 -1.5px 2px rgb(143 216 255 / 0.4);
+}
+
+/* ---------- botões de vidro */
+.sx-btn,
+.sx-icon-btn { border-radius: 14px; }
+.sx-btn--primary {
+  background: linear-gradient(180deg, #1a75ff, #0058e6);
+  border-color: rgb(120 190 255 / 0.55);
+  box-shadow: inset 0 1.5px 1px rgb(255 255 255 / 0.42), inset 0 -1.5px 2px rgb(143 216 255 / 0.4), 0 12px 24px -14px rgb(0 102 255 / 0.9);
+}
+.sx-btn--primary:hover:not(:disabled) { background: linear-gradient(180deg, #2f83ff, #0a66f5); }
+.sx-btn--whats { box-shadow: inset 0 1.5px 1px rgb(255 255 255 / 0.36), inset 0 -1.5px 2px rgb(140 255 190 / 0.3); }
+.sx-btn--ghost,
+.sx-btn--danger,
+.sx-icon-btn {
+  background: linear-gradient(155deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.03) 46%, rgb(255 255 255 / 0.07)), rgb(14 22 44 / 0.6);
+  border-color: rgb(207 234 255 / 0.24);
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.3), inset 0 -1px 2px rgb(143 216 255 / 0.2);
+}
+.sx-btn--danger { border-color: rgb(255 90 95 / 0.55); }
+.sx-icon-btn { flex: none; color: var(--sx-ink); }
+.sx-btn--block { min-height: 48px; }
+
+/* ---------- cartões de vidro */
+.sx-card,
+.sx-block,
+.sx-kpi,
+.sx-order-card,
+.sx-order-actions,
+.sx-sup-composer {
+  background: var(--sx-luz), var(--sx-surface);
+  border-color: rgb(207 234 255 / 0.2);
+  border-radius: var(--sx-radius);
+  box-shadow: var(--sx-brilho), 0 18px 34px -26px rgb(0 0 0 / 0.9);
+}
+.sx-kpi { border-radius: 18px; background: var(--sx-luz), var(--sx-surface-2); }
+.sx-order-card { border-radius: 18px; }
+.sx-order-card.is-new { border-left: 1px solid var(--sx-warn); border-color: rgb(255 181 71 / 0.6); }
+.sx-order-card.is-selected {
+  border-color: rgb(120 190 255 / 0.8);
+  background: var(--sx-luz), rgb(0 92 240 / 0.42);
+}
+.sx-sup-composer.is-internal { background: linear-gradient(rgb(255 181 71 / 0.09), rgb(255 181 71 / 0.09)), var(--sx-surface); }
+.sx-orders-detail > .sx-empty { border-color: rgb(207 234 255 / 0.3); }
+.sx-timeline li::before { box-shadow: 0 0 0 3px #17223f; }
+
+.sx-hero-figure {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 24px;
+  border-color: rgb(150 205 255 / 0.5);
+  background:
+    linear-gradient(155deg, rgb(255 255 255 / 0.24), rgb(255 255 255 / 0) 42%),
+    repeating-linear-gradient(180deg, rgb(255 255 255 / 0.055) 0 1px, transparent 1px 9px),
+    linear-gradient(140deg, #0a5cff, #0b2bb8);
+  box-shadow: inset 0 1.5px 1px rgb(255 255 255 / 0.6), inset 0 -1.5px 2px rgb(143 216 255 / 0.5), 0 24px 44px -26px rgb(0 80 255 / 0.9);
+}
+.sx-body .sx-hero-figure > strong {
+  font-family: var(--font-brand);
+  font-size: clamp(1.35rem, 2.1vw, 1.9rem);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.sx-hero-figure > span,
+.sx-hero-figure > small,
+.sx-hero-figure .sx-meter small { color: #e2ecff; }
+.sx-hero-figure > strong.is-neg { color: #ffd2d3; }
+.sx-hero-figure .sx-meter::before { background: rgb(255 255 255 / 0.24); }
+.sx-hero-figure .sx-meter > span { background: #fff; }
+
+/* fila: cada etapa com a cor do seu selo */
+.sx-fila-item {
+  --etapa: #7fb0ff;
+  overflow: visible;
+  gap: 6px;
+  padding: 18px;
+  border-radius: 20px;
+  border-color: color-mix(in srgb, var(--etapa) 46%, transparent);
+  background: linear-gradient(155deg, color-mix(in srgb, var(--etapa) 30%, transparent), transparent 62%), var(--sx-surface);
+  box-shadow: var(--sx-brilho);
+}
+/* no PC o vidro em WebGL substitui o fundo: a cor da etapa volta por cima dele */
+.sx-fila-item[data-glass-ready]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: linear-gradient(155deg, color-mix(in srgb, var(--etapa) 44%, transparent), transparent 66%);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--etapa) 55%, transparent);
+  pointer-events: none;
+}
+:is(.sx-fila-item, .sx-order-card) > .toque-vidro > .toque-luz { background: radial-gradient(closest-side, rgb(170 208 255 / 0.4), rgb(120 172 255 / 0.2) 50%, rgb(110 170 255 / 0)); }
+.sx-fila-item:hover { transform: none; border-color: var(--etapa); }
+.sx-body .sx-fila-item strong { font-family: var(--font-brand); font-size: 1.7rem; font-weight: 700; color: #fff; }
+.sx-fila-item span:not([class]) { color: #dfe8f8; font-weight: 600; }
+.sx-fila-novo { --etapa: #ff8a2b; }
+.sx-fila-producao { --etapa: #2f86ff; }
+.sx-fila-acabamento { --etapa: #9887ef; }
+.sx-fila-pronto { --etapa: #00b8ff; }
+.sx-fila-entrega { --etapa: #ff5f8a; }
+.sx-fila-aguardando { --etapa: #a9b5ca; }
+
+/* ---------- campos, abas e busca */
+.sx-body input:not([type='radio']):not([type='checkbox']),
+.sx-body select,
+.sx-body textarea,
+.sx-search {
+  background-color: var(--sx-campo);
+  border-radius: 14px;
+}
+.sx-body option { background: var(--sx-solido); color: var(--sx-ink); }
+.sx-tabs { gap: 8px; margin: -6px; padding: 6px; }
+.sx-tab {
+  background: var(--sx-luz), var(--sx-surface);
+  border-color: rgb(207 234 255 / 0.22);
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.26);
+}
+.sx-tab.is-active,
+.sx-seg button.is-active {
+  background: linear-gradient(160deg, #fff, rgb(255 255 255 / 0.82));
+  border-color: #fff;
+  color: #0a2fa8;
+  box-shadow: inset 0 -2px 3px rgb(20 40 90 / 0.14);
+}
+.sx-seg { padding: 5px; gap: 4px; border-radius: 17px; background: var(--sx-luz), var(--sx-surface); border-color: rgb(207 234 255 / 0.2); box-shadow: var(--sx-brilho); }
+.sx-seg button { border-radius: 12px; min-height: 36px; }
+.sx-dl--box,
+.sx-notes li,
+.sx-timeline p,
+.sx-sup-thread,
+.sx-sup-order,
+.sx-sup-chip { background: var(--sx-campo); }
+.sx-orders-list { top: 98px; max-height: calc(100dvh - 116px); margin: -6px; padding: 6px; }
+
+/* ---------- janelas e avisos: por cima de conteúdo, com desfoque de verdade */
+.sx-modal-back { background: rgb(2 5 14 / 0.62); -webkit-backdrop-filter: blur(9px) saturate(1.4); backdrop-filter: blur(9px) saturate(1.4); animation: sx-surge 180ms ease-out; }
+.sx-modal {
+  border-radius: 26px;
+  border-color: rgb(207 234 255 / 0.34);
+  background: var(--sx-luz), rgb(15 23 48 / 0.93);
+  box-shadow: var(--sx-brilho), 0 40px 90px -20px rgb(0 0 0 / 0.8);
+  animation: sx-janela 380ms cubic-bezier(0.2, 1.1, 0.3, 1);
+}
+.sx-toast {
+  border-radius: 20px;
+  background: var(--sx-luz), rgb(18 27 54 / 0.9);
+  -webkit-backdrop-filter: blur(12px) saturate(1.6);
+  backdrop-filter: blur(12px) saturate(1.6);
+  box-shadow: var(--sx-brilho), 0 24px 50px -16px rgb(0 0 0 / 0.8);
+}
+.sx-tip { background: #17223f; }
+@keyframes sx-surge { from { opacity: 0; } }
+@keyframes sx-janela { from { opacity: 0; transform: translateY(22px) scale(0.96); } }
+
+/* ---------- telas de acesso */
+.sx-auth-card {
+  position: relative;
+  isolation: isolate;
+  border-radius: 28px;
+  border-color: rgb(207 234 255 / 0.32);
+  background: var(--sx-luz), rgb(12 20 42 / 0.7);
+  box-shadow: var(--sx-brilho), 0 40px 90px -30px rgb(0 0 0 / 0.9);
+  animation: sx-janela 520ms cubic-bezier(0.2, 1.1, 0.3, 1);
+}
+
+.sx-bicho { position: absolute; bottom: -4%; width: auto; height: min(64vh, 620px); max-width: none; }
+.sx-bicho--guaxinim { left: max(2vw, calc(50% - 620px)); transform: rotate(-5deg); }
+.sx-bicho--gatinho { right: max(2vw, calc(50% - 640px)); bottom: -10%; transform: rotate(6deg); }
+.sx-bicho--cachorrinho {
+  top: -2%;
+  right: max(16vw, calc(50% - 420px));
+  bottom: auto;
+  height: min(36vh, 330px);
+  transform-origin: 50% 0;
+  animation: sx-balanca 3.4s ease-in-out infinite alternate;
+}
+@keyframes sx-balanca { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
+@media (max-width: 1080px) { .sx-bicho { display: none; } }
+
+/* ---------- abertura do Início: saudação e botão em chamas */
+.sx-hello { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 58px 24px; padding-top: 34px; }
+.sx-hello .fogo { flex: 0 1 auto; }
+.sx-body .sx-hello .hero-cta { color: #fff; text-decoration: none; }
+
+/* ---------- ficha técnica */
+.sx-ficha-troca { margin-bottom: 14px; }
+.sx-modal--ficha { width: min(1120px, 100%); }
+.sx-body .desenho__selo dl { margin: 10px 0; }
+.sx-body .desenho__selo dl > div { gap: 12px; padding: 5px 0; }
+.sx-body .desenho__selo dd { text-align: right; }
+.sx-items .sx-link { margin-top: 4px; }
+
+/* ---------- boas-vindas */
+.sx-body .recepcao:focus-visible { outline: none; }
+
+/* ---------- as páginas chegam subindo */
+.sx-page > :not(.sx-modal-back):not(.sx-hello) { animation: sx-sobe 420ms cubic-bezier(0.2, 0.9, 0.3, 1) backwards; }
+.sx-page > :nth-child(2) { animation-delay: 50ms !important; }
+.sx-page > :nth-child(3) { animation-delay: 100ms !important; }
+.sx-page > :nth-child(n + 4) { animation-delay: 150ms !important; }
+@keyframes sx-sobe { from { opacity: 0; transform: translateY(18px); } }
+
+@media (max-width: 900px) {
+  .sx-shell { grid-template-columns: minmax(0, 1fr); padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
+  .sx-side { display: none; }
+  .sx-top { top: 10px; margin: 10px 12px 0; padding: 8px 8px 8px 18px; }
+  .sx-tabbar {
+    left: 10px;
+    right: 10px;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    gap: 2px;
+    padding: 6px;
+    border-radius: 26px;
+  }
+  .sx-tabbar button { min-width: 0; border-radius: 20px; font-size: 0.66rem; color: rgb(255 255 255 / 0.92); touch-action: manipulation; }
+  .sx-tabbar button.is-active > .toque-vidro { background-color: rgb(255 255 255 / 0.12); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.26), inset 0 0 0 1px rgb(143 216 255 / 0.22); }
+  .sx-tabbar button.is-active svg { color: var(--nex-ice); }
+  .sx-finance-strip, .sx-grid-2 { grid-template-columns: minmax(0, 1fr); }
+  .sx-orders-list { max-height: none; margin: 0; padding: 0; }
+  .sx-toast { bottom: calc(100px + env(safe-area-inset-bottom)); }
+  .sx-table td { white-space: nowrap; } /* a tabela rola de lado em vez de quebrar telefone e nome */
+  .sx-hello { padding-top: 6px; }
+  .sx-hello .fogo { flex: 1 1 100%; }
+  .sx-fila-item { padding: 14px 16px; }
+}
+
+@media print {
+  .sx-fundo, .recepcao { display: none !important; }
+  .sx-shell { isolation: auto; }
+}

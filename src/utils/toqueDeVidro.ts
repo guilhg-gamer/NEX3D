@@ -114,7 +114,7 @@ class Peca {
     }
     if (this.barra) {
       // a barra inteira cede um pouco, sem passar de 5px de cada lado
-      el.style.scale = (1 + (this.aperto.x * 10) / Math.max(w, 1)).toFixed(4);
+      el.style.scale = (1 + (this.aperto.x * 10) / Math.max(w, h, 1)).toFixed(4);
       return;
     }
     const teto = 12 / w;
@@ -130,9 +130,12 @@ class Peca {
   }
 }
 
-/** Liga o toque de gel numa barra. Devolve a função que desliga. */
-export function ligarToqueDeVidro(barra: HTMLElement): () => void {
-  const pecas = new Map<HTMLElement, Peca>();
+/**
+ * Liga o toque de gel numa barra. Devolve a função que desliga.
+ * `criar`: seletor dos botões que ainda não têm a pílula; ela é posta no primeiro toque.
+ */
+export function ligarToqueDeVidro(barra: HTMLElement, criar?: string): () => void {
+  const pecas = new WeakMap<HTMLElement, Peca>();
   const fundo = barra.querySelector<HTMLElement>('.barra-vidro__tom');
   const corpo = fundo ? new Peca(barra, fundo, true) : null;
   const ativas = new Set<Peca>();
@@ -159,13 +162,19 @@ export function ligarToqueDeVidro(barra: HTMLElement): () => void {
     raf = requestAnimationFrame(quadro);
   };
   const pecaDe = (alvo: EventTarget | null): Peca | null => {
-    const vidro = alvo instanceof Element
-      ? alvo.closest('a, button')?.querySelector<HTMLElement>(':scope > .toque-vidro')
-      : null;
-    const el = vidro?.parentElement;
-    if (!vidro || !el) return null;
+    const el = alvo instanceof Element ? alvo.closest<HTMLElement>('a, button') : null;
+    if (!el || (criar && !el.matches(criar))) return null;
+    let vidro = el.querySelector<HTMLElement>(':scope > .toque-vidro');
+    if (!vidro && criar) {
+      vidro = document.createElement('span');
+      vidro.className = 'toque-vidro';
+      vidro.setAttribute('aria-hidden', 'true');
+      el.append(vidro);
+    }
+    if (!vidro) return null;
     let p = pecas.get(el);
-    if (!p) pecas.set(el, (p = new Peca(el, vidro, false)));
+    // o React pode ter trocado o conteúdo do botão e levado a pílula junto
+    if (!p || p.vidro !== vidro) pecas.set(el, (p = new Peca(el, vidro, false)));
     return p;
   };
 
