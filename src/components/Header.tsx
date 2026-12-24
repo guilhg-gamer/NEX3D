@@ -3,7 +3,7 @@ import { usePulseOnChange } from '../hooks/useAnimatedPresence';
 import { hapticTap, spawnGlassRipple, useScrollProgressBar } from '../hooks/useAndroidUX';
 import type { UserProfile } from '../services/api';
 import { STORE_CONFIG } from '../data/storeConfig';
-import { LiquidGlass } from './LiquidGlass';
+import { BarraDeVidro } from './BarraDeVidro';
 
 interface HeaderProps {
   user: UserProfile | null;
@@ -60,8 +60,8 @@ export function Header({
 
   return (
     <header className="floating-header-wrap">
-      <div className="floating-header liquid-glass" data-glass-host="">
-        <LiquidGlass kind="barra" />
+      <div className="floating-header liquid-glass" data-glass-skip="">
+        <BarraDeVidro />
         {/* Barra luminosa de progresso de leitura integrada ao vidro */}
         <span
           ref={progressBarRef}

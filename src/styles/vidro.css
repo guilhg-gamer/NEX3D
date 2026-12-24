@@ -244,6 +244,23 @@
       inset 0 -1.5px 2px rgb(143 216 255 / 0.24);
   }
 
+  .product-badge,
+  .wish-btn,
+  .category-tile__count,
+  .category-tile__arrow {
+    background:
+      linear-gradient(155deg, rgb(255 255 255 / 0.34), rgb(255 255 255 / 0.04) 46%, rgb(255 255 255 / 0.12)),
+      rgb(10 17 34 / 0.56);
+    border-color: rgb(255 255 255 / 0.42);
+    box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.5), inset 0 -1px 2px rgb(143 216 255 / 0.3);
+  }
+
+  /* atrás dele só há a cor lisa da página: desfocar não muda nada */
+  .facts__list {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
   .step .step-card,
   .final-cta-btn--light,
   .cat-pill--active {
@@ -255,4 +272,75 @@
       inset 0 -2px 3px rgb(20 16 10 / 0.1),
       0 14px 28px -18px rgb(20 16 10 / 0.5);
   }
+}
+/* --------------------------------------------------------------------------
+   Menu e barra de baixo: lâmina que entorta a página (BarraDeVidro.tsx)
+   -------------------------------------------------------------------------- */
+.floating-header,
+.mobile-bottom-nav {
+  isolation: isolate;
+  overflow: visible;
+  background: none;
+  border-color: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: 0 16px 32px -16px rgb(0 0 0 / 0.6);
+}
+
+.floating-header::before,
+.mobile-bottom-nav::before {
+  display: none;
+}
+
+.barra-vidro {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  -webkit-backdrop-filter: blur(4px) saturate(1.8);
+  backdrop-filter: blur(4px) saturate(1.8);
+}
+
+.barra-vidro__motor,
+.barra-vidro__tom {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+/* tom da noite e luz na borda, por cima da página entortada */
+.barra-vidro__tom {
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0) 38%, rgb(255 255 255 / 0) 72%, rgb(143 216 255 / 0.14)),
+    rgb(8 13 28 / 0.64);
+  box-shadow:
+    inset 0 1.5px 1px rgb(255 255 255 / 0.62),
+    inset 1.5px 0 1px rgb(255 255 255 / 0.28),
+    inset -1.5px 0 1px rgb(255 255 255 / 0.2),
+    inset 0 -1.5px 1.5px rgb(143 216 255 / 0.5),
+    inset 0 0 12px rgb(255 255 255 / 0.1);
+}
+
+/* iPhone: o motor some durante a rolagem (fora da tela ele não desenha) */
+.barra-vidro__motor {
+  display: none;
+  opacity: 0;
+}
+
+.barra-vidro[data-parada] > .barra-vidro__motor {
+  display: block;
+}
+
+.barra-vidro[data-parada='visivel'] > .barra-vidro__motor {
+  opacity: 1;
+  transition: opacity 240ms var(--ease-smooth);
+}
+
+.header-scroll-progress {
+  left: 22px;
+  width: calc(100% - 44px);
+}
+
+.mobile-nav-btn:not(.mobile-nav-btn--active) {
+  color: rgb(255 255 255 / 0.94);
 }

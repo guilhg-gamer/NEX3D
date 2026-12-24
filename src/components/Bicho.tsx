@@ -67,6 +67,7 @@ interface BichoProps {
 
 export function Bicho({ stage, name, ref }: BichoProps) {
   const rootRef = useRef<HTMLDivElement>(null);
+  const tweens = useRef<{ pause: () => void; resume: () => void }[]>([]);
   const parts = PARTS[stage.rig];
   // Só o cachorrinho pende da argola: nele a primeira parte também balança.
   const first = stage.rig === 'pendurado' ? 0 : 1;
@@ -80,14 +81,14 @@ export function Bicho({ stage, name, ref }: BichoProps) {
     const gsap = await loadGsap();
     if (!gsap) return;
     const a = degrees * strength;
-    joints().forEach((el, i) => {
+    tweens.current = joints().map((el, i) =>
       gsap.to(el, {
         keyframes: { rotation: [a, -a * 0.8, a * 0.45, -a * 0.2, 0], easeEach: 'sine.inOut' },
         duration: 2,
         delay: i * 0.05,
         overwrite: true,
-      });
-    });
+      })
+    );
   }
 
   useImperativeHandle(ref, () => ({ wag }));
@@ -107,6 +108,16 @@ export function Bicho({ stage, name, ref }: BichoProps) {
         if (!document.hidden) wag(0.6);
       }, 5200);
     });
+
+    // Celular: enquanto a página rola, a peça congela e a placa de vídeo fica só com a rolagem.
+    let still = 0;
+    const onScroll = () => {
+      tweens.current.forEach((t) => t.pause());
+      window.clearTimeout(still);
+      still = window.setTimeout(() => tweens.current.forEach((t) => t.resume()), 140);
+    };
+    const touch = window.matchMedia('(pointer: coarse)').matches;
+    if (touch) window.addEventListener('scroll', onScroll, { passive: true });
 
     // PC: o rabo acompanha o mouse, com atraso crescente em cada junta.
     const area = root.closest<HTMLElement>('[data-bicho-area]');
@@ -130,6 +141,8 @@ export function Bicho({ stage, name, ref }: BichoProps) {
 
     return () => {
       stopWatching();
+      window.clearTimeout(still);
+      window.removeEventListener('scroll', onScroll);
       window.clearInterval(timer);
       cancelAnimationFrame(frame);
       area?.removeEventListener('pointermove', onMove);

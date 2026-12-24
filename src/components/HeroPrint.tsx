@@ -174,7 +174,10 @@ export function HeroPrint() {
           <span className="hero-plate__ring hero-plate__ring--3" />
         </div>
 
-        <img className="hero-percurso" src="/assets/brand/percurso-n.svg" alt="" draggable={false} decoding="async" />
+        <picture>
+          <source media="(max-width: 959px)" srcSet="/assets/brand/percurso-n.webp" />
+          <img className="hero-percurso" src="/assets/brand/percurso-n.svg" alt="" draggable={false} decoding="async" />
+        </picture>
         <div className="hero-print">
           <div className="hero-print__float">
             <img className="hero-print__guide" src={MARK} alt="" draggable={false} />

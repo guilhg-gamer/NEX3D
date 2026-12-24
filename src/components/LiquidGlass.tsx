@@ -69,6 +69,13 @@ const PRESETS = {
     pull: false,
     optics: { tintColor: '#ffffff', saturation: 1.2, refraction: 1.4, borderColor: '#ffffff', borderAlpha: 0.55 },
   },
+  /** só a página entortada, sem cor: o tom vem do CSS por cima (BarraDeVidro) */
+  lamina: {
+    tint: 0,
+    blur: 1.5,
+    swell: false,
+    optics: { tintColor: NIGHT, saturation: 1.6, refraction: 1.6, shadow: 0 },
+  },
   /** botão cheio: vidro pintado com a cor de fundo do próprio botão */
   cor: { material: 'tinted', pull: false, optics: {} },
 } satisfies Record<string, Omit<GlassLayerProps, 'optics'> & { optics: GlassOptics }>;
@@ -136,7 +143,7 @@ function usePageSettled() {
  * folga; no celular isso derrubava a rolagem para menos da metade dos quadros, então lá as
  * peças fixas e as grandes ficam com o vidro em CSS (vidro.css) e só as pequenas usam o motor.
  */
-const HEAVY = new Set<keyof typeof PRESETS>(['barra', 'cartao', 'painel', 'claro']);
+const HEAVY = new Set<keyof typeof PRESETS>(['barra', 'cartao', 'painel', 'claro', 'lente']);
 const canBendWhileScrolling = () =>
   typeof window.matchMedia === 'function' &&
   window.matchMedia('(min-width: 960px) and (hover: hover)').matches;
