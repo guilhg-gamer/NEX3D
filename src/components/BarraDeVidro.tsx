@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { ligarToqueDeVidro } from '../utils/toqueDeVidro';
 import { LiquidGlass } from './LiquidGlass';
 
 /**
@@ -115,6 +116,11 @@ export function BarraDeVidro() {
       observer.disconnect();
       window.clearTimeout(timer);
     };
+  }, []);
+
+  useEffect(() => {
+    const bar = ref.current?.parentElement;
+    return bar ? ligarToqueDeVidro(bar) : undefined;
   }, []);
 
   return (

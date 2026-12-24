@@ -344,3 +344,91 @@
 .mobile-nav-btn:not(.mobile-nav-btn--active) {
   color: rgb(255 255 255 / 0.94);
 }
+
+/* Toque de gel (utils/toqueDeVidro.ts): a pílula incha, balança e acende onde apertam */
+.floating-nav__link,
+.floating-icon-btn,
+.floating-account-btn,
+.floating-bag-btn,
+.mobile-nav-btn {
+  position: relative;
+  isolation: isolate;
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
+}
+
+[data-toque]:has(> .toque-vidro) {
+  z-index: 1;
+}
+
+.toque-vidro {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: inherit;
+  pointer-events: none;
+  transition:
+    background-color 220ms var(--ease-smooth),
+    border-color 220ms var(--ease-smooth),
+    box-shadow 220ms var(--ease-smooth);
+}
+
+.floating-icon-btn > .toque-vidro,
+.floating-account-btn:not(.floating-account-btn--logged) > .toque-vidro {
+  background-color: rgb(255 255 255 / 0.05);
+  border-color: rgb(255 255 255 / 0.1);
+}
+
+.floating-bag-btn > .toque-vidro {
+  background-color: var(--nex-blue);
+  border-color: rgb(0 174 255 / 0.5);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16);
+}
+
+.floating-nav__link--active > .toque-vidro,
+.mobile-nav-btn--active > .toque-vidro {
+  background-color: rgb(255 255 255 / 0.1);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22), inset 0 0 0 1px rgb(143 216 255 / 0.18);
+}
+
+/* sob o cursor ou o dedo, a borda pega luz */
+:is(.floating-nav__link, .floating-icon-btn, .floating-account-btn, .mobile-nav-btn)[data-sobre] > .toque-vidro {
+  background-color: rgb(255 255 255 / 0.12);
+  border-color: rgb(207 234 255 / 0.42);
+  box-shadow: inset 0 1.5px 1px rgb(255 255 255 / 0.4), inset 0 -1.5px 2px rgb(143 216 255 / 0.32);
+}
+
+.floating-bag-btn[data-sobre] > .toque-vidro {
+  background-color: var(--nex-blue-hover);
+  border-color: rgb(207 234 255 / 0.6);
+  box-shadow: inset 0 1.5px 1px rgb(255 255 255 / 0.5), inset 0 -1.5px 2px rgb(143 216 255 / 0.5);
+}
+
+:is(.floating-nav__link, .floating-icon-btn, .floating-account-btn, .mobile-nav-btn)[data-toque] > .toque-vidro {
+  background-color: rgb(255 255 255 / 0.14);
+  border-color: rgb(207 234 255 / 0.5);
+  box-shadow: inset 0 1.5px 1px rgb(255 255 255 / 0.5), inset 0 -1.5px 2px rgb(143 216 255 / 0.4);
+}
+
+.floating-bag-btn[data-toque] > .toque-vidro {
+  border-color: rgb(207 234 255 / 0.7);
+  box-shadow: inset 0 1.5px 1px rgb(255 255 255 / 0.6), inset 0 -1.5px 2px rgb(143 216 255 / 0.6);
+}
+
+.toque-luz {
+  position: absolute;
+  border-radius: 50%;
+  translate: -50% -50%;
+  background: radial-gradient(closest-side, rgb(150 192 255 / 0.66), rgb(120 172 255 / 0.4) 45%, rgb(110 170 255 / 0));
+  pointer-events: none;
+}
+
+.barra-vidro__tom {
+  overflow: hidden;
+}
+
+.barra-vidro__tom > .toque-luz {
+  background: radial-gradient(closest-side, rgb(190 220 255 / 0.34), rgb(150 195 255 / 0.14) 50%, rgb(150 195 255 / 0));
+}

@@ -18,7 +18,7 @@ import { FAQ_ITEMS } from '../data/products';
 import { LEGAL_DOCS, type LegalRoute } from '../data/legal';
 import { STORE_CONFIG } from '../data/storeConfig';
 import { useAnimatedPresence, usePulseOnChange } from '../hooks/useAnimatedPresence';
-import { hapticTap, spawnGlassRipple, useSwipeDownToClose } from '../hooks/useAndroidUX';
+import { hapticTap, useSwipeDownToClose } from '../hooks/useAndroidUX';
 import type { UserProfile } from '../services/api';
 import type { FilamentColor, Product } from '../types';
 import { formatBRL, getPixPrice } from '../utils/format';
@@ -417,54 +417,54 @@ export function MobileBottomNav({
       <BarraDeVidro />
       <button
         type="button"
-        className={`mobile-nav-btn ripple-host ${activeTab === 'inicio' ? 'mobile-nav-btn--active' : ''}`}
-        onClick={(e) => {
-          spawnGlassRipple(e);
+        className={`mobile-nav-btn ${activeTab === 'inicio' ? 'mobile-nav-btn--active' : ''}`}
+        onClick={() => {
           hapticTap(8);
           go('inicio', '#topo');
         }}
       >
+        <span className="toque-vidro" aria-hidden="true" />
         <Home size={20} />
         <span>Início</span>
       </button>
 
       <button
         type="button"
-        className={`mobile-nav-btn ripple-host ${activeTab === 'loja' ? 'mobile-nav-btn--active' : ''}`}
-        onClick={(e) => {
-          spawnGlassRipple(e);
+        className={`mobile-nav-btn ${activeTab === 'loja' ? 'mobile-nav-btn--active' : ''}`}
+        onClick={() => {
           hapticTap(8);
           go('loja', '#catalogo');
         }}
       >
+        <span className="toque-vidro" aria-hidden="true" />
         <Grid size={20} />
         <span>Loja</span>
       </button>
 
       <button
         type="button"
-        className="mobile-nav-btn ripple-host"
+        className="mobile-nav-btn"
         aria-label="Orçar 3D: pedir orçamento na DM do Instagram"
-        onClick={(e) => {
-          spawnGlassRipple(e);
+        onClick={() => {
           hapticTap(8);
           // o orçamento é feito na DM do Instagram
           window.open(STORE_CONFIG.instagramDmUrl, '_blank', 'noopener,noreferrer');
         }}
       >
+        <span className="toque-vidro" aria-hidden="true" />
         <Box size={20} />
         <span>Orçar 3D</span>
       </button>
 
       <button
         type="button"
-        className={`mobile-nav-btn ripple-host ${cartPulsing ? 'anim-pop' : ''}`}
-        onClick={(e) => {
-          spawnGlassRipple(e);
+        className={`mobile-nav-btn ${cartPulsing ? 'anim-pop' : ''}`}
+        onClick={() => {
           hapticTap(10);
           onOpenCart();
         }}
       >
+        <span className="toque-vidro" aria-hidden="true" />
         <ShoppingBag size={20} />
         <span>Sacola</span>
         {cartCount > 0 && <span className="mobile-nav-btn__badge">{cartCount}</span>}
@@ -472,13 +472,13 @@ export function MobileBottomNav({
 
       <button
         type="button"
-        className="mobile-nav-btn ripple-host"
-        onClick={(e) => {
-          spawnGlassRipple(e);
+        className="mobile-nav-btn"
+        onClick={() => {
           hapticTap(8);
           onOpenAuth();
         }}
       >
+        <span className="toque-vidro" aria-hidden="true" />
         <User size={20} color={user ? '#00AEFF' : undefined} />
         <span>{user ? user.name.split(' ')[0] : 'Conta'}</span>
         {user && <span className="mobile-nav-online-dot" aria-hidden="true" />}

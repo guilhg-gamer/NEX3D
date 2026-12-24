@@ -252,19 +252,10 @@ main,
   font-size: 0.85rem;
   font-weight: 500;
   color: var(--ink-primary);
-  transition: background-color 200ms var(--ease-smooth), color 200ms var(--ease-smooth);
 }
 
 .floating-nav__link--active {
-  background: rgba(255, 255, 255, 0.1);
   color: #ffffff;
-}
-
-@media (hover: hover) {
-  .floating-nav__link:hover {
-    background: rgba(255, 255, 255, 0.08);
-    color: #ffffff;
-  }
 }
 
 .floating-actions {
@@ -283,12 +274,6 @@ main,
   justify-content: center;
   border-radius: 12px;
   color: #f4f7fc;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  transition:
-    background-color 200ms var(--ease-smooth),
-    border-color 200ms var(--ease-smooth),
-    transform 160ms var(--ease-out);
 }
 
 .floating-icon-btn {
@@ -302,9 +287,9 @@ main,
   font-weight: 600;
 }
 
-.floating-account-btn--logged {
+.floating-account-btn--logged > .toque-vidro {
   border-color: rgba(0, 174, 255, 0.4);
-  background: rgba(0, 174, 255, 0.1);
+  background-color: rgba(0, 174, 255, 0.1);
 }
 
 .floating-account-btn__label {
@@ -336,31 +321,11 @@ main,
   font-weight: 600;
   font-size: 0.85rem;
   color: #ffffff;
-  background: var(--nex-blue);
-  border-color: rgba(0, 174, 255, 0.5);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 
 .floating-bag-btn__count {
   font-family: var(--font-mono);
   font-size: 0.8rem;
-}
-
-.floating-icon-btn:active,
-.floating-account-btn:active,
-.floating-bag-btn:active {
-  transform: scale(0.94);
-}
-
-@media (hover: hover) {
-  .floating-icon-btn:hover,
-  .floating-account-btn:hover {
-    background: rgba(255, 255, 255, 0.1);
-    border-color: rgba(143, 216, 255, 0.35);
-  }
-  .floating-bag-btn:hover {
-    background: var(--nex-blue-hover);
-  }
 }
 
 @media (max-width: 520px) {
@@ -888,20 +853,11 @@ main,
   font-size: 0.7rem;
   font-weight: 600;
   letter-spacing: 0.01em;
-  transition:
-    transform 240ms var(--ease-spring),
-    color 220ms,
-    background-color 260ms;
-}
-
-.mobile-nav-btn:active {
-  transform: scale(0.9);
+  transition: color 220ms;
 }
 
 .mobile-nav-btn--active {
   color: #ffffff;
-  background: rgba(255, 255, 255, 0.1);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 0 0 1px rgba(143, 216, 255, 0.18);
 }
 
 .mobile-nav-btn__badge {
