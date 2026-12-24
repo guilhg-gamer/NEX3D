@@ -192,6 +192,22 @@ main,
   }
 }
 
+/* Vidro líquido (WebGL, src/components/LiquidGlass.tsx): quando o primeiro quadro
+   sai, a refração desenha a borda e o brilho no lugar do CSS. O recorte sai para a
+   borda e a sombra do vidro aparecerem inteiras. */
+[data-glass-host][data-glass-ready] {
+  overflow: visible;
+}
+
+[data-glass-host][data-glass-ready]::before {
+  display: none;
+}
+
+[data-glass-ready] > .header-scroll-progress {
+  left: 22px;
+  width: calc(100% - 44px);
+}
+
 /* Chip de informação (HUD) sobre fotos */
 .hud-chip {
   display: inline-flex;

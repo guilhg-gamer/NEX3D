@@ -1114,6 +1114,10 @@
     color: #06101f;
     transform: translateX(3px) rotate(-45deg);
   }
+  /* com o vidro, o fundo não vira branco: a seta continua clara */
+  .category-tile:hover .category-tile__arrow[data-glass-ready] {
+    color: #ffffff;
+  }
 }
 
 /* --------------------------------------------------------------------------

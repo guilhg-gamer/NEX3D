@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { STORE_CONFIG } from '../data/storeConfig';
 import { hapticTap, spawnGlassRipple } from '../hooks/useAndroidUX';
+import { LiquidGlass } from './LiquidGlass';
 import type { FilamentColor, Product } from '../types';
 import { formatBRL, getPixPrice } from '../utils/format';
 import { HeroPrint } from './HeroPrint';
@@ -206,11 +207,13 @@ export function Hero({
                 target="_blank"
                 rel="noopener noreferrer"
                 className="hero-cta hero-cta--glass ripple-host"
+                data-glass-host=""
                 onClick={(e) => {
                   spawnGlassRipple(e);
                   hapticTap(8);
                 }}
               >
+                <LiquidGlass />
                 <span className="hero-cta__icon">
                   <Wand2 size={17} strokeWidth={2.3} />
                 </span>

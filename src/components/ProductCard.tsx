@@ -4,6 +4,7 @@ import { hapticTap, spawnGlassRipple } from '../hooks/useAndroidUX';
 import type { FilamentColor, Product } from '../types';
 import { formatBRL, getInstallmentText, getPixPrice } from '../utils/format';
 import { getDiscountPercent } from './ConversionSections';
+import { LiquidGlass } from './LiquidGlass';
 
 interface ProductCardProps {
   product: Product;
@@ -86,7 +87,9 @@ export function ProductCard({
               onToggleWishlist(product.id);
             }}
             aria-label={isWishlisted ? 'Remover dos favoritos' : 'Salvar nos favoritos'}
+            data-glass-host=""
           >
+            <LiquidGlass kind="lente" />
             <Heart size={16} fill={isWishlisted ? 'currentColor' : 'none'} />
           </button>
         </div>

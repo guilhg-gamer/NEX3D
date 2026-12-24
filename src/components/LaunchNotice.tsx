@@ -3,6 +3,7 @@ import { CalendarClock, X } from 'lucide-react';
 import { STORE_CONFIG } from '../data/storeConfig';
 import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
 import { daysUntilLaunch } from '../utils/launch';
+import { LiquidGlass } from './LiquidGlass';
 
 const DISMISS_KEY = 'nex3d_launch_notice_closed';
 
@@ -48,7 +49,9 @@ export function LaunchNotice({ enabled }: { enabled: boolean }) {
       data-state={presence.phase}
       role="status"
       aria-label="Aviso de inauguração"
+      data-glass-host=""
     >
+      <LiquidGlass kind="barra" />
       <button type="button" className="welcome-coupon__close" onClick={dismiss} aria-label="Fechar">
         <X size={16} />
       </button>

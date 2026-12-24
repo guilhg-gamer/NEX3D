@@ -12,6 +12,7 @@ import {
 } from './components/ConversionSections';
 import { Header } from './components/Header';
 import { LaunchNotice } from './components/LaunchNotice';
+import { LiquidGlass } from './components/LiquidGlass';
 import { LegalPage } from './components/LegalPage';
 import { isLegalRoute, type LegalRoute } from './data/legal';
 import { isStoreOpen, LAUNCH_BLOCKED_MESSAGE } from './utils/launch';
@@ -639,7 +640,7 @@ export function App() {
   return (
     <>
       {/* Camada de luz ambiente NEX3D para refração real do efeito Liquid Glass */}
-      <div className="ambient-glass-bg" aria-hidden="true">
+      <div className="ambient-glass-bg" aria-hidden="true" data-glass-skip="">
         <span className="ambient-orb ambient-orb--1" />
         <span className="ambient-orb ambient-orb--2" />
         <span className="ambient-orb ambient-orb--3" />
@@ -909,7 +910,9 @@ export function App() {
           data-state={toastPresence.phase}
           role="status"
           aria-live="polite"
+          data-glass-host=""
         >
+          <LiquidGlass kind="barra" />
           <CheckCircle2 size={16} color="#22C55E" />
           <span>{toastText}</span>
         </div>

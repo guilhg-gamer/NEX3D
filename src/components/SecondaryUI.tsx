@@ -22,6 +22,7 @@ import { hapticTap, spawnGlassRipple, useSwipeDownToClose } from '../hooks/useAn
 import type { UserProfile } from '../services/api';
 import type { FilamentColor, Product } from '../types';
 import { formatBRL, getPixPrice } from '../utils/format';
+import { LiquidGlass } from './LiquidGlass';
 
 /* -------------------- Dúvidas (com Accordion Suave) -------------------- */
 export function FaqSection() {
@@ -408,7 +409,8 @@ export function MobileBottomNav({
   }
 
   return (
-    <nav className="mobile-bottom-nav liquid-glass" aria-label="Navegação rápida mobile">
+    <nav className="mobile-bottom-nav liquid-glass" aria-label="Navegação rápida mobile" data-glass-host="">
+      <LiquidGlass kind="barra" />
       <button
         type="button"
         className={`mobile-nav-btn ripple-host ${activeTab === 'inicio' ? 'mobile-nav-btn--active' : ''}`}

@@ -17,6 +17,7 @@ import {
 import { STORE_CONFIG } from '../data/storeConfig';
 import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
 import { hapticTap, spawnGlassRipple } from '../hooks/useAndroidUX';
+import { LiquidGlass } from './LiquidGlass';
 import type { CategoryId, FilamentColor, Product } from '../types';
 import { formatBRL, getPixPrice } from '../utils/format';
 
@@ -159,12 +160,14 @@ export function BestSellersRail({ products, onOpenProduct, onQuickAdd, onSeeAll 
           <button
             type="button"
             className="btn btn--ghost-dark ripple-host"
+            data-glass-host=""
             onClick={(e) => {
               spawnGlassRipple(e);
               hapticTap(8);
               onSeeAll();
             }}
           >
+            <LiquidGlass />
             Ver catálogo completo
             <ArrowRight size={16} />
           </button>
@@ -240,14 +243,16 @@ export function CategoryTiles({ products, onSelectCategory }: CategoryTilesProps
               >
                 <img src={tile.image} alt="" loading="lazy" decoding="async" />
                 <span className="category-tile__shade" aria-hidden="true" />
-                <span className="category-tile__count">
+                <span className="category-tile__count" data-glass-host="">
+                  <LiquidGlass kind="lente" />
                   {tile.customBadge ?? `${String(count).padStart(2, '0')} ${count === 1 ? 'peça' : 'peças'}`}
                 </span>
                 <span className="category-tile__text">
                   <strong>{tile.label}</strong>
                   <span>{tile.hint}</span>
                 </span>
-                <span className="category-tile__arrow" aria-hidden="true">
+                <span className="category-tile__arrow" aria-hidden="true" data-glass-host="">
+                  <LiquidGlass kind="lente" />
                   <ArrowRight size={16} />
                 </span>
               </button>
@@ -476,7 +481,9 @@ export function WelcomeCoupon({ enabled, onNotify }: WelcomeCouponProps) {
       data-state={presence.phase}
       role="dialog"
       aria-label="Cupom de primeira compra"
+      data-glass-host=""
     >
+      <LiquidGlass kind="barra" />
       <button type="button" className="welcome-coupon__close" onClick={dismiss} aria-label="Fechar">
         <X size={16} />
       </button>
