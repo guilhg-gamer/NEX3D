@@ -10,83 +10,6 @@
    3. Fundo ambiente estático no celular (sem re-blur a cada frame).
    ========================================================================== */
 
-/* --------------------------------------------------------------------------
-   Luz ambiente da galeria (camada fixa, pintada uma única vez)
-   -------------------------------------------------------------------------- */
-.ambient-glass-bg {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  overflow: hidden;
-  pointer-events: none;
-  contain: strict;
-  background:
-    radial-gradient(70% 55% at 10% -8%, rgba(0, 102, 255, 0.2) 0%, transparent 62%),
-    radial-gradient(55% 45% at 100% 32%, rgba(0, 174, 255, 0.09) 0%, transparent 64%),
-    radial-gradient(70% 60% at 45% 115%, rgba(76, 69, 255, 0.13) 0%, transparent 62%),
-    var(--bg-canvas);
-}
-
-/* Grão fino: elimina faixas (banding) dos degradês escuros */
-.ambient-glass-bg::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  opacity: 0.05;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .6 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-}
-
-.ambient-orb {
-  position: absolute;
-  border-radius: 50%;
-  display: none;
-}
-
-/* Só no PC: orbes de luz derivando bem devagar (apenas transform) */
-@media (min-width: 961px) and (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .ambient-orb {
-    display: block;
-    will-change: transform;
-  }
-
-  .ambient-orb--1 {
-    width: 820px;
-    height: 820px;
-    top: 8%;
-    left: -18%;
-    background: radial-gradient(circle, rgba(0, 102, 255, 0.2) 0%, rgba(0, 102, 255, 0.06) 40%, transparent 68%);
-    animation: orbDriftA 38s ease-in-out infinite alternate;
-  }
-
-  .ambient-orb--2 {
-    width: 720px;
-    height: 720px;
-    top: 46%;
-    right: -16%;
-    background: radial-gradient(circle, rgba(0, 174, 255, 0.14) 0%, rgba(0, 174, 255, 0.04) 40%, transparent 68%);
-    animation: orbDriftB 46s ease-in-out infinite alternate;
-  }
-
-  .ambient-orb--3 {
-    width: 760px;
-    height: 760px;
-    bottom: -30%;
-    left: 22%;
-    background: radial-gradient(circle, rgba(76, 69, 255, 0.16) 0%, rgba(76, 69, 255, 0.05) 40%, transparent 68%);
-    animation: orbDriftA 54s ease-in-out infinite alternate-reverse;
-  }
-}
-
-@keyframes orbDriftA {
-  from { transform: translate3d(0, 0, 0); }
-  to { transform: translate3d(70px, -50px, 0); }
-}
-
-@keyframes orbDriftB {
-  from { transform: translate3d(0, 0, 0); }
-  to { transform: translate3d(-80px, 40px, 0); }
-}
-
 main,
 .site-footer {
   position: relative;
@@ -102,10 +25,7 @@ main,
 
 /* Borda especular: luz entrando pelo canto superior esquerdo */
 .liquid-glass::before,
-.liquid-glass-sheet::before,
-.liquid-glass-card::before,
-.liquid-glass-tile::before,
-.liquid-glass-pill::before {
+.liquid-glass-sheet::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -127,68 +47,55 @@ main,
   -webkit-backdrop-filter: blur(22px) saturate(185%);
   backdrop-filter: blur(22px) saturate(185%);
   border: 1px solid rgba(255, 255, 255, 0.06);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    0 18px 40px -18px rgba(0, 0, 0, 0.75);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 18px 40px -18px rgba(0, 0, 0, 0.75);
 }
 
 /* Vidro real — modais, sacola e cartões de conta */
 .liquid-glass-sheet {
   background:
     linear-gradient(165deg, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.02) 38%, rgba(255, 255, 255, 0.01) 100%),
-    rgba(10, 13, 23, 0.74);
+    rgba(10, 13, 23, 0.66);
   -webkit-backdrop-filter: blur(26px) saturate(170%);
   backdrop-filter: blur(26px) saturate(170%);
   border: 1px solid rgba(255, 255, 255, 0.07);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    var(--shadow-lg);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), var(--shadow-lg);
 }
 
 /* Vidro óptico (sem blur) — cards e blocos que rolam com a página */
 .liquid-glass-card {
-  background: var(--glass-bg);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  box-shadow: var(--glass-rim), var(--shadow-sm);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
 }
 
 .liquid-glass-tile {
-  background:
-    linear-gradient(160deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0.018) 100%),
-    rgba(12, 17, 29, 0.55);
-  border: 1px solid rgba(255, 255, 255, 0.045);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
-}
-
-.liquid-glass-tile::before {
-  opacity: 0.7;
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-subtle);
 }
 
 .liquid-glass-pill {
-  background: var(--glass-bg-pill);
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-strong);
 }
 
 /* Celular: modais e sacola sem blur durante o deslize (60fps), vidro óptico denso */
 @media (max-width: 767px), (hover: none) and (pointer: coarse) {
   .liquid-glass-sheet {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+    -webkit-backdrop-filter: blur(16px) saturate(170%);
+    backdrop-filter: blur(16px) saturate(170%);
     background:
-      linear-gradient(165deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.015) 40%),
-      rgba(9, 12, 21, 0.97);
+      linear-gradient(165deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.02) 40%),
+      rgba(9, 12, 21, 0.82);
   }
 
   /* Header, dock e toast ficam fixos sobre a página: com blur, o celular
      refazia o desfoque a cada quadro da rolagem (principal causa de engasgo
      no Android e de aquecimento no iPhone). Vidro óptico denso no lugar. */
   .liquid-glass {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+    -webkit-backdrop-filter: blur(12px) saturate(180%);
+    backdrop-filter: blur(12px) saturate(180%);
     background:
-      linear-gradient(180deg, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.02) 100%),
-      rgba(9, 12, 22, 0.965);
+      linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.03) 100%),
+      rgba(9, 12, 22, 0.7);
   }
 }
 
@@ -212,16 +119,16 @@ main,
 .hud-chip {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 7px 12px;
+  gap: 8px;
+  padding: 8px 12px;
   border-radius: var(--radius-pill);
   background: rgba(6, 9, 17, 0.62);
   border: 1px solid rgba(255, 255, 255, 0.12);
   font-family: var(--font-mono);
-  font-size: 0.64rem;
+  font-size: 0.7rem;
   font-weight: 500;
   color: #e6edf8;
-  letter-spacing: 0.06em;
+  letter-spacing: 0;
   white-space: nowrap;
 }
 
@@ -308,9 +215,7 @@ main,
   height: 34px;
   border-radius: 11px;
   object-fit: cover;
-  box-shadow:
-    0 0 0 1px rgba(143, 216, 255, 0.3),
-    0 6px 16px -4px rgba(0, 102, 255, 0.6);
+  box-shadow: 0 0 0 1px rgba(143, 216, 255, 0.3);
 }
 
 .floating-brand__wordmark-img {
@@ -333,10 +238,6 @@ main,
   display: none;
   align-items: center;
   gap: 2px;
-  padding: 4px;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.035);
-  border: 1px solid rgba(255, 255, 255, 0.05);
 }
 
 @media (min-width: 920px) {
@@ -346,18 +247,17 @@ main,
 }
 
 .floating-nav__link {
-  padding: 8px 14px;
+  padding: 8px 16px;
   border-radius: 10px;
   font-size: 0.85rem;
   font-weight: 500;
-  color: rgba(236, 242, 250, 0.74);
+  color: var(--ink-primary);
   transition: background-color 200ms var(--ease-smooth), color 200ms var(--ease-smooth);
 }
 
 .floating-nav__link--active {
-  background: rgba(0, 140, 255, 0.16);
+  background: rgba(255, 255, 255, 0.1);
   color: #ffffff;
-  box-shadow: inset 0 0 0 1px rgba(0, 174, 255, 0.35);
 }
 
 @media (hover: hover) {
@@ -396,8 +296,8 @@ main,
 }
 
 .floating-account-btn {
-  gap: 7px;
-  padding: 0 13px;
+  gap: 8px;
+  padding: 0 12px;
   font-size: 0.82rem;
   font-weight: 600;
 }
@@ -431,12 +331,12 @@ main,
 }
 
 .floating-bag-btn {
-  gap: 7px;
-  padding: 0 13px;
-  font-weight: 700;
+  gap: 8px;
+  padding: 0 12px;
+  font-weight: 600;
   font-size: 0.85rem;
   color: #ffffff;
-  background: linear-gradient(180deg, rgba(0, 140, 255, 0.3) 0%, rgba(0, 102, 255, 0.18) 100%);
+  background: var(--nex-blue);
   border-color: rgba(0, 174, 255, 0.5);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
@@ -459,45 +359,12 @@ main,
     border-color: rgba(143, 216, 255, 0.35);
   }
   .floating-bag-btn:hover {
-    background: linear-gradient(180deg, rgba(0, 150, 255, 0.45) 0%, rgba(0, 102, 255, 0.3) 100%);
+    background: var(--nex-blue-hover);
   }
 }
 
 @media (max-width: 520px) {
   .floating-icon-btn--desktop {
-    display: none;
-  }
-}
-
-.floating-menu-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 40px;
-  padding: 0 16px;
-  border-radius: 12px;
-  background: #ffffff;
-  color: #06101f;
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-size: 0.82rem;
-  letter-spacing: -0.01em;
-  box-shadow: 0 8px 20px -10px rgba(255, 255, 255, 0.5);
-  transition: transform 160ms var(--ease-out), background-color 200ms;
-}
-
-.floating-menu-btn:active {
-  transform: scale(0.96);
-}
-
-@media (hover: hover) {
-  .floating-menu-btn:hover {
-    background: #e3f3ff;
-  }
-}
-
-@media (max-width: 640px) {
-  .floating-menu-btn--desktop {
     display: none;
   }
 }
@@ -513,8 +380,8 @@ main,
   background: var(--nex-cyan);
   color: #021022;
   font-family: var(--font-mono);
-  font-size: 0.6rem;
-  font-weight: 700;
+  font-size: 0.7rem;
+  font-weight: 600;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -563,7 +430,6 @@ main,
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(80% 60% at 50% 100%, rgba(0, 60, 160, 0.18) 0%, transparent 70%),
     rgba(2, 4, 10, 0.64);
   opacity: 0;
   transition: opacity 300ms var(--ease-out);
@@ -666,7 +532,7 @@ main,
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 14px 20px;
+  padding: 16px 20px;
   border-bottom: 1px solid var(--border-subtle);
   flex-shrink: 0;
 }
@@ -760,7 +626,7 @@ main,
 .text-input {
   width: 100%;
   min-height: 46px;
-  padding: 0 14px;
+  padding: 0 16px;
   border-radius: var(--radius-sm);
   border: 1px solid rgba(255, 255, 255, 0.11);
   background: rgba(255, 255, 255, 0.035);
@@ -781,9 +647,7 @@ main,
   outline: none;
   border-color: rgba(0, 174, 255, 0.75);
   background: rgba(0, 120, 255, 0.06);
-  box-shadow:
-    0 0 0 3px rgba(0, 174, 255, 0.18),
-    inset 0 1px 2px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 0 0 3px rgba(0, 174, 255, 0.18), inset 0 1px 2px rgba(0, 0, 0, 0.25);
 }
 
 .select-input {
@@ -859,7 +723,7 @@ main,
 
 .choice-chip {
   min-height: 42px;
-  padding: 8px 14px;
+  padding: 8px 16px;
   border-radius: var(--radius-sm);
   border: 1px solid rgba(255, 255, 255, 0.1);
   background: rgba(255, 255, 255, 0.035);
@@ -893,9 +757,7 @@ main,
   background: linear-gradient(180deg, rgba(0, 140, 255, 0.26) 0%, rgba(0, 102, 255, 0.14) 100%);
   color: #ffffff;
   font-weight: 600;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.2),
-    0 0 0 3px rgba(0, 174, 255, 0.12);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 0 0 3px rgba(0, 174, 255, 0.12);
 }
 
 .shipping-option-btn {
@@ -903,7 +765,7 @@ main,
   justify-content: space-between;
   align-items: center;
   text-align: left;
-  padding: 11px 13px;
+  padding: 12px 12px;
   border-radius: var(--radius-sm);
   border: 1px solid rgba(255, 255, 255, 0.09);
   background: rgba(255, 255, 255, 0.03);
@@ -968,14 +830,14 @@ main,
   height: 100%;
   background: var(--grad-aurora);
   border-radius: 99px;
-  box-shadow: 0 0 12px rgba(0, 174, 255, 0.6);
+  box-shadow: none;
   transition: width 420ms var(--ease-glide);
 }
 
 .cart-item {
   display: flex;
   gap: 12px;
-  padding: 14px 0;
+  padding: 16px 0;
   border-bottom: 1px solid var(--border-subtle);
 }
 
@@ -1023,7 +885,7 @@ main,
   min-height: 50px;
   border-radius: 18px;
   color: rgba(200, 212, 230, 0.66);
-  font-size: 0.64rem;
+  font-size: 0.7rem;
   font-weight: 600;
   letter-spacing: 0.01em;
   transition:
@@ -1038,16 +900,8 @@ main,
 
 .mobile-nav-btn--active {
   color: #ffffff;
-  background:
-    radial-gradient(120% 90% at 50% 0%, rgba(0, 174, 255, 0.34) 0%, transparent 70%),
-    rgba(255, 255, 255, 0.07);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    inset 0 0 0 1px rgba(143, 216, 255, 0.18);
-}
-
-.mobile-nav-btn--active svg {
-  filter: drop-shadow(0 0 6px rgba(0, 174, 255, 0.8));
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 0 0 1px rgba(143, 216, 255, 0.18);
 }
 
 .mobile-nav-btn__badge {
@@ -1061,11 +915,11 @@ main,
   background: var(--grad-camada);
   color: #ffffff;
   font-family: var(--font-mono);
-  font-size: 0.62rem;
-  font-weight: 700;
+  font-size: 0.7rem;
+  font-weight: 600;
   display: grid;
   place-items: center;
-  box-shadow: 0 2px 8px rgba(0, 102, 255, 0.55);
+  box-shadow: none;
 }
 
 /* --------------------------------------------------------------------------
@@ -1118,7 +972,7 @@ main,
     white-space: normal;
     line-height: 1.3;
     border-radius: 16px;
-    padding: 10px 14px;
+    padding: 10px 16px;
     font-size: 0.82rem;
     transform: translate3d(-50%, -12px, 0) scale(0.96);
   }
@@ -1135,7 +989,7 @@ main,
   z-index: 75;
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 12px;
   padding: 12px 40px 12px 12px;
   border-radius: 20px;
   transform: translate3d(0, 24px, 0) scale(0.97);
@@ -1191,9 +1045,7 @@ main,
   color: #ffffff;
   display: grid;
   place-items: center;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.35),
-    0 8px 18px -8px rgba(0, 102, 255, 0.9);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 
 .welcome-coupon__text {
@@ -1206,7 +1058,7 @@ main,
 .welcome-coupon__text strong {
   font-family: var(--font-display);
   font-size: 0.86rem;
-  font-weight: 800;
+  font-weight: 600;
   color: #ffffff;
 }
 
@@ -1230,7 +1082,7 @@ main,
   border: 1px dashed rgba(0, 174, 255, 0.6);
   font-family: var(--font-mono);
   font-size: 0.74rem;
-  font-weight: 700;
+  font-weight: 600;
   color: #ffffff;
   flex-shrink: 0;
   transition: background-color 160ms;
@@ -1248,7 +1100,7 @@ main,
     left: 10px;
     right: 10px;
     gap: 10px;
-    padding: 9px 34px 9px 9px;
+    padding: 8px 32px 8px 8px;
     border-radius: 18px;
   }
   .welcome-coupon__close {
@@ -1273,6 +1125,6 @@ main,
     min-height: 34px;
     padding: 0 10px;
     border-radius: 11px;
-    font-size: 0.68rem;
+    font-size: 0.7rem;
   }
 }

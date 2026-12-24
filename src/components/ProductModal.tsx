@@ -15,6 +15,7 @@ import { useAnimatedPresence } from '../hooks/useAnimatedPresence';
 import { hapticTap, useSwipeDownToClose } from '../hooks/useAndroidUX';
 import type { FilamentColor, PrintFinishOption, Product, ProductSize } from '../types';
 import { formatBRL, getInstallmentText, getPixPrice } from '../utils/format';
+import { LiquidGlass } from './LiquidGlass';
 
 const ProductViewer3D = lazy(() => import('./ProductViewer3D'));
 
@@ -139,7 +140,7 @@ export function ProductModal({
                     fallback={
                       <div className="viewer3d__overlay">
                         <Loader2 size={26} className="spin" color="#00AEFF" />
-                        <span>Carregando visualizador 3D...</span>
+                        <span>Carregando modelo em 3D</span>
                       </div>
                     }
                   >
@@ -197,7 +198,7 @@ export function ProductModal({
                   </div>
                 </div>
                 <div className="pdp-spec-pill liquid-glass-tile">
-                  <div className="pdp-spec-pill__label">Camada / Peso</div>
+                  <div className="pdp-spec-pill__label">Camada e peso</div>
                   <div
                     className="pdp-spec-pill__val"
                     style={{ display: 'flex', gap: 6, alignItems: 'center' }}
@@ -208,7 +209,7 @@ export function ProductModal({
                   </div>
                 </div>
                 <div className="pdp-spec-pill liquid-glass-tile">
-                  <div className="pdp-spec-pill__label">Produção Sob Demanda</div>
+                  <div className="pdp-spec-pill__label">Prazo de produção</div>
                   <div
                     className="pdp-spec-pill__val"
                     style={{ display: 'flex', gap: 6, alignItems: 'center' }}
@@ -248,7 +249,7 @@ export function ProductModal({
                     marginBottom: 8,
                   }}
                 >
-                  <span>Cor / Filamento</span>
+                  <span>Cor do filamento</span>
                   <span key={selectedColor.id} className="anim-fade-soft" style={{ color: 'var(--nex-cyan)' }}>
                     {selectedColor.name} · {selectedColor.finish}
                   </span>
@@ -282,7 +283,7 @@ export function ProductModal({
 
               <div>
                 <div style={{ fontSize: '0.8rem', fontWeight: 600, marginBottom: 8 }}>
-                  Tamanho / Escala
+                  Tamanho
                 </div>
                 <div className="choice-row">
                   {active.sizes.map((size) => {
@@ -308,7 +309,7 @@ export function ProductModal({
 
               <div>
                 <div style={{ fontSize: '0.8rem', fontWeight: 600, marginBottom: 8 }}>
-                  Resolução de Impressão
+                  Resolução de impressão
                 </div>
                 <div
                   style={{
@@ -427,7 +428,7 @@ export function ProductModal({
                 </button>
               </div>
 
-              <button
+              <button data-glass-host=""
                 type="button"
                 className="btn btn--primary"
                 style={{ flex: 1, maxWidth: 280 }}
@@ -435,9 +436,9 @@ export function ProductModal({
                   onAddToCart(active, selectedColor, selectedSize, selectedFinish, quantity);
                   onClose();
                 }}
-              >
+              ><LiquidGlass kind="cor" />
                 <ShoppingBag size={17} />
-                Adicionar à Sacola
+                Adicionar à sacola
               </button>
             </div>
           </div>

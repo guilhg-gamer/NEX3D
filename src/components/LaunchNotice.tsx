@@ -41,7 +41,7 @@ export function LaunchNotice({ enabled }: { enabled: boolean }) {
 
   if (!presence.rendered) return null;
 
-  const when = days <= 0 ? 'é hoje!' : days === 1 ? 'falta 1 dia' : `faltam ${days} dias`;
+  const when = days <= 0 ? 'é hoje' : days === 1 ? 'falta 1 dia' : `faltam ${days} dias`;
 
   return (
     <aside

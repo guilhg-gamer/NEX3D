@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ArrowLeft, Layers3, Palette, Truck } from 'lucide-react';
+import { ArrowLeft, Layers3, Truck } from 'lucide-react';
 
 interface CatalogPageProps {
   /** total de peças da loja */
@@ -35,16 +35,10 @@ export function CatalogPage({ total, shown, onBack, children }: CatalogPageProps
 
           <div className="catalog-page__title-row">
             <div>
-              <span className="mono-eyebrow">
-                <span className="mono-eyebrow-dot" />
-                COLEÇÃO COMPLETA NEX3D
-              </span>
-              <h1 className="catalog-page__title">
-                Catálogo <em>da loja.</em>
-              </h1>
+              <h1 className="catalog-page__title">Catálogo</h1>
               <p className="catalog-page__subtitle">
-                Todas as peças prontas para imprimir na cor que você escolher. Filtre por categoria
-                ou material e toque em uma peça para ver a ficha completa.
+                Chaveiros articulados impressos em São Luís. Toque em uma peça para ver a ficha
+                completa e o modelo em 3D.
               </p>
             </div>
 
@@ -55,9 +49,6 @@ export function CatalogPage({ total, shown, onBack, children }: CatalogPageProps
           </div>
 
           <ul className="catalog-page__perks" aria-label="Vantagens">
-            <li>
-              <Palette size={15} /> Cor à sua escolha
-            </li>
             <li>
               <Layers3 size={15} /> Impressa camada por camada
             </li>

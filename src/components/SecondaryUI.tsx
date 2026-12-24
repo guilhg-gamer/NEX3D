@@ -32,21 +32,22 @@ export function FaqSection() {
     <>
       <section id="duvidas" className="section">
         <div className="container">
-          <div className="section-header" style={{ textAlign: 'center', alignItems: 'center' }}>
-            <span className="mono-eyebrow">PERGUNTAS FREQUENTES</span>
-            <h2 className="section-heading">Tudo sobre nossa <em>impressão 3D</em></h2>
+          <div className="faq-layout">
+          <div className="section-header">
+            <h2 className="section-heading">Perguntas frequentes</h2>
+            <img className="faq-bicho" src="/images/bichos/cachorrinho.webp" alt="" loading="lazy" decoding="async" />
           </div>
 
           <div className="faq-list">
             {FAQ_ITEMS.map((faq, idx) => {
               const isOpen = openFaqId === faq.id;
               return (
-                <div
+                <div data-glass-host=""
                   key={faq.id}
                   data-reveal=""
                   style={{ '--reveal-delay': `${Math.min(idx * 55, 220)}ms` } as React.CSSProperties}
-                  className={`faq-item liquid-glass-card ${isOpen ? 'faq-item--open' : ''}`}
-                >
+                  className={`faq-item ${isOpen ? 'faq-item--open' : ''}`}
+                ><LiquidGlass kind="cartao" />
                   <button
                     type="button"
                     className="faq-item__trigger"
@@ -60,7 +61,7 @@ export function FaqSection() {
                         flexShrink: 0,
                         transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
                         transition: 'transform 340ms cubic-bezier(0.22, 1, 0.36, 1)',
-                        color: 'var(--nex-cyan)',
+                        color: 'var(--ink-muted)',
                       }}
                     />
                   </button>
@@ -72,6 +73,7 @@ export function FaqSection() {
                 </div>
               );
             })}
+          </div>
           </div>
         </div>
       </section>
@@ -144,7 +146,8 @@ export function SearchModal({
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Buscar chaveiro, guaxinim, gatinho, cachorrinho, foca..."
+              placeholder="Buscar peça"
+              aria-label="Buscar peça"
               style={{
                 width: '100%',
                 border: 'none',
@@ -163,7 +166,7 @@ export function SearchModal({
         <div className="sheet-body" style={{ padding: 14 }}>
           {filtered.length === 0 ? (
             <p style={{ textAlign: 'center', padding: 28, color: 'var(--ink-muted)', fontSize: '0.9rem' }}>
-              Nenhuma peça encontrada para “{query}”. Você pode orçar uma peça exclusiva na nossa DM do Instagram!
+              Nenhuma peça encontrada para “{query}”. Você pode orçar uma peça exclusiva na nossa DM do Instagram.
             </p>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -189,7 +192,7 @@ export function SearchModal({
                     }}
                   />
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '0.92rem' }}>
+                    <div style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: '0.92rem' }}>
                       {p.name}
                     </div>
                     <div style={{ fontSize: '0.76rem', color: 'var(--ink-muted)' }}>
@@ -197,7 +200,7 @@ export function SearchModal({
                     </div>
                   </div>
                   <div style={{ textAlign: 'right' }}>
-                    <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>{formatBRL(p.price)}</div>
+                    <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>{formatBRL(p.price)}</div>
                     <div style={{ fontSize: '0.72rem', color: 'var(--success)', fontWeight: 600 }}>
                       {formatBRL(getPixPrice(p.price))} Pix
                     </div>
@@ -251,7 +254,7 @@ export function WishlistModal({
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <Heart size={18} color="#F87171" fill="#F87171" />
               <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '1.08rem' }}>
-                Meus Favoritos ({products.length})
+                Favoritos ({products.length})
               </h2>
             </div>
             <button type="button" className="wish-btn" onClick={onClose} aria-label="Fechar favoritos">
@@ -291,21 +294,21 @@ export function WishlistModal({
                     }}
                   />
                   <div style={{ flex: 1 }}>
-                    <div style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '0.92rem' }}>
+                    <div style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: '0.92rem' }}>
                       {p.name}
                     </div>
                     <div style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--nex-cyan)', marginTop: 2 }}>
                       {formatBRL(p.price)}
                     </div>
                   </div>
-                  <button
+                  <button data-glass-host=""
                     type="button"
                     className="btn btn--primary btn--sm"
                     onClick={() => {
                       onSelectProduct(p, p.colors[0]);
                       onClose();
                     }}
-                  >
+                  ><LiquidGlass kind="cor" />
                     Ver
                   </button>
                   <button
@@ -521,21 +524,21 @@ export function Footer({ awayFromHome, onGoHome, onOpenPage }: FooterProps) {
               {STORE_CONFIG.description}
             </p>
             <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
-              <a
+              <a data-glass-host=""
                 href={STORE_CONFIG.instagramDmUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn btn--primary btn--sm"
-              >
+              ><LiquidGlass kind="cor" />
                 <MessageCircle size={15} />
                 Falar na DM
               </a>
-              <a
+              <a data-glass-host=""
                 href={STORE_CONFIG.instagramUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn btn--ghost-dark btn--sm"
-              >
+              ><LiquidGlass kind="botao" />
                 <Instagram size={15} />
                 {STORE_CONFIG.instagramHandle}
               </a>
@@ -545,7 +548,7 @@ export function Footer({ awayFromHome, onGoHome, onOpenPage }: FooterProps) {
           <div>
             <div className="footer-col__title">Loja</div>
             <div className="footer-links">
-              <a href="/catalogo" onClick={openPage('/catalogo')}>Toda a Coleção</a>
+              <a href="/catalogo" onClick={openPage('/catalogo')}>Toda a coleção</a>
               <a href={STORE_CONFIG.instagramDmUrl} target="_blank" rel="noopener noreferrer">Orçamento sob medida (DM)</a>
             </div>
           </div>
@@ -553,8 +556,8 @@ export function Footer({ awayFromHome, onGoHome, onOpenPage }: FooterProps) {
           <div>
             <div className="footer-col__title">Atendimento</div>
             <div className="footer-links">
-              <a href="/suporte">Central de suporte · abrir chamado</a>
-              <a href="/#duvidas" onClick={homeAnchor('#duvidas')}>Perguntas Frequentes</a>
+              <a href="/suporte">Central de suporte</a>
+              <a href="/#duvidas" onClick={homeAnchor('#duvidas')}>Perguntas frequentes</a>
               {STORE_CONFIG.email && (
                 <a href={`mailto:${STORE_CONFIG.email}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                   <Mail size={14} /> {STORE_CONFIG.email}
@@ -567,28 +570,12 @@ export function Footer({ awayFromHome, onGoHome, onOpenPage }: FooterProps) {
           </div>
 
           <div>
-            <div className="footer-col__title">Pagamento & Garantia</div>
+            <div className="footer-col__title">Pagamento e garantia</div>
             <p style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)', lineHeight: 1.6 }}>
-              Pix instantâneo com <strong>5% OFF</strong>, crédito em até{' '}
+              Pix com <strong>5% off</strong>, crédito em até{' '}
               <strong>{STORE_CONFIG.maxInstallments}x sem juros</strong>, débito, pré-pago, boleto,
               Mercado Pago e garantia de reposição contra avarias no transporte.
             </p>
-            <div
-              className="liquid-glass-pill"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 8,
-                marginTop: 12,
-                padding: '6px 12px',
-                borderRadius: 99,
-                fontFamily: 'var(--font-mono)',
-                fontSize: '0.7rem',
-                color: 'var(--nex-cyan)',
-              }}
-            >
-              SÃO LUÍS, MA · PWA PC & ANDROID
-            </div>
           </div>
         </div>
 

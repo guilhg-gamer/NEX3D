@@ -6,12 +6,8 @@ import {
   Copy,
   Gift,
   Instagram,
-  Layers,
   MessageCircle,
-  Palette,
   Plus,
-  Truck,
-  Wand2,
   X,
 } from 'lucide-react';
 import { STORE_CONFIG } from '../data/storeConfig';
@@ -20,6 +16,8 @@ import { hapticTap, spawnGlassRipple } from '../hooks/useAndroidUX';
 import { LiquidGlass } from './LiquidGlass';
 import type { CategoryId, FilamentColor, Product } from '../types';
 import { formatBRL, getPixPrice } from '../utils/format';
+import { isStoreOpen } from '../utils/launch';
+import { loadGsap, watchInView } from '../utils/motion';
 
 export function getDiscountPercent(product: Product): number | null {
   if (!product.compareAtPrice || product.compareAtPrice <= product.price) return null;
@@ -59,7 +57,7 @@ export function BestSellersRail({ products, onOpenProduct, onQuickAdd, onSeeAll 
     const el = railRef.current;
     if (!el) return;
     const card = el.querySelector<HTMLElement>('.rail-card');
-    const step = card ? card.offsetWidth + 14 : el.clientWidth * 0.8;
+    const step = card ? card.offsetWidth + 16 : el.clientWidth * 0.8;
     el.scrollBy({ left: step * direction, behavior: 'smooth' });
   }
 
@@ -68,12 +66,8 @@ export function BestSellersRail({ products, onOpenProduct, onQuickAdd, onSeeAll 
       <div className="container">
         <div className="section-header section-header--split">
           <div data-reveal="">
-            <span className="mono-eyebrow">
-              <span className="brand-stripe" aria-hidden="true" />
-              ESCOLHAS DA LOJA
-            </span>
-            <h2 className="section-heading" style={{ marginTop: 8 }}>
-              Destaques <em>da NEX3D.</em>
+            <h2 className="section-heading">
+              Destaques da loja
             </h2>
           </div>
           <div className="rail-head-actions">
@@ -81,22 +75,22 @@ export function BestSellersRail({ products, onOpenProduct, onQuickAdd, onSeeAll 
               Arraste para o lado e toque no <strong>+</strong> para colocar na sacola.
             </p>
             <div className="rail-arrows">
-              <button
+              <button data-glass-host=""
                 type="button"
                 className="rail-arrow"
                 aria-label="Ver anteriores"
                 disabled={edge.start}
                 onClick={() => scrollByCard(-1)}
-              >
+              ><LiquidGlass kind="botao" />
                 <ChevronLeft size={18} />
               </button>
-              <button
+              <button data-glass-host=""
                 type="button"
                 className="rail-arrow"
                 aria-label="Ver próximos"
                 disabled={edge.end}
                 onClick={() => scrollByCard(1)}
-              >
+              ><LiquidGlass kind="botao" />
                 <ChevronRight size={18} />
               </button>
             </div>
@@ -110,17 +104,18 @@ export function BestSellersRail({ products, onOpenProduct, onQuickAdd, onSeeAll 
             const discount = getDiscountPercent(product);
             const isAdded = addedId === product.id;
             return (
-              <article key={product.id} className="rail-card" data-reveal="" style={{ '--reveal-delay': `${Math.min(idx, 4) * 60}ms` } as React.CSSProperties}>
+              <article data-glass-host="" key={product.id} className="rail-card" data-reveal="" style={{ '--reveal-delay': `${Math.min(idx, 4) * 60}ms` } as React.CSSProperties}><LiquidGlass kind="cartao" />
                 <button
                   type="button"
-                  className="rail-card__media"
+                  className={`rail-card__media ${product.stage ? 'palco-mini' : ''}`}
+                  style={product.stage && { backgroundColor: product.stage.background }}
                   onClick={() => {
                     hapticTap(8);
                     onOpenProduct(product);
                   }}
                   aria-label={`Ver detalhes de ${product.name}`}
                 >
-                  <img src={product.image} alt={product.name} loading="lazy" decoding="async" />
+                  <img src={product.stage?.cutout ?? product.image} alt={product.name} loading="lazy" decoding="async" />
                   {discount && <span className="discount-chip">-{discount}%</span>}
                 </button>
 
@@ -135,7 +130,7 @@ export function BestSellersRail({ products, onOpenProduct, onQuickAdd, onSeeAll 
                   </div>
                 </div>
 
-                <button
+                <button data-glass-host=""
                   type="button"
                   className={`rail-card__add ripple-host ${isAdded ? 'is-added' : ''}`}
                   aria-label={`Adicionar ${product.name} à sacola`}
@@ -143,10 +138,11 @@ export function BestSellersRail({ products, onOpenProduct, onQuickAdd, onSeeAll 
                     spawnGlassRipple(e);
                     hapticTap([10, 22, 12]);
                     onQuickAdd(product, product.colors[0]);
+                    if (!isStoreOpen()) return;
                     setAddedId(product.id);
                     window.setTimeout(() => setAddedId((cur) => (cur === product.id ? null : cur)), 1000);
                   }}
-                >
+                ><LiquidGlass kind="cor" />
                   <Plus size={20} strokeWidth={2.6} />
                 </button>
               </article>
@@ -189,14 +185,14 @@ const CATEGORY_TILES: {
 }[] = [
   {
     id: 'chaveiros',
-    label: 'Chaveiros Articulados',
+    label: 'Chaveiros articulados',
     hint: 'Guaxinim, gatinho dourado, cachorrinho e foca',
     image: '/images/prod-chaveiro-gatinho.webp',
   },
   {
     id: 'sob-medida',
-    label: 'Peça Sob Medida (.STL)',
-    hint: 'Mande sua ideia no Instagram e receba o orçamento',
+    label: 'Peça sob medida',
+    hint: 'Mande a ideia ou o arquivo STL pelo Instagram',
     image: '/images/lab-process.webp',
     customBadge: 'Sob demanda',
   },
@@ -212,12 +208,8 @@ export function CategoryTiles({ products, onSelectCategory }: CategoryTilesProps
     <section id="categorias" className="section section--tight">
       <div className="container">
         <div className="section-header" data-reveal="">
-          <span className="mono-eyebrow">
-            <span className="brand-stripe" aria-hidden="true" />
-            COMPRE POR AMBIENTE
-          </span>
-          <h2 className="section-heading" style={{ marginTop: 8 }}>
-            O que você quer <em>transformar?</em>
+          <h2 className="section-heading">
+            Pronta para levar ou feita para você
           </h2>
         </div>
 
@@ -228,7 +220,7 @@ export function CategoryTiles({ products, onSelectCategory }: CategoryTilesProps
               <button
                 key={tile.id}
                 type="button"
-                className="category-tile ripple-host"
+                className={`category-tile ${tile.id === 'sob-medida' ? '' : 'category-tile--turma'} ripple-host`}
                 data-reveal=""
                 style={{ '--reveal-delay': `${idx * 70}ms` } as React.CSSProperties}
                 onClick={(e) => {
@@ -241,13 +233,23 @@ export function CategoryTiles({ products, onSelectCategory }: CategoryTilesProps
                   }
                 }}
               >
-                <img src={tile.image} alt="" loading="lazy" decoding="async" />
-                <span className="category-tile__shade" aria-hidden="true" />
+                {tile.id === 'sob-medida' ? (
+                  <>
+                    <img src={tile.image} alt="" loading="lazy" decoding="async" />
+                    <span className="category-tile__shade" aria-hidden="true" />
+                  </>
+                ) : (
+                  <span className="category-tile__turma" aria-hidden="true">
+                    {products.map(
+                      (p) => p.stage && <img key={p.id} src={p.stage.cutout} alt="" loading="lazy" decoding="async" />
+                    )}
+                  </span>
+                )}
                 <span className="category-tile__count" data-glass-host="">
                   <LiquidGlass kind="lente" />
-                  {tile.customBadge ?? `${String(count).padStart(2, '0')} ${count === 1 ? 'peça' : 'peças'}`}
+                  {tile.customBadge ?? `${count} ${count === 1 ? 'peça' : 'peças'}`}
                 </span>
-                <span className="category-tile__text">
+                <span data-glass-host="" className="category-tile__text"><LiquidGlass kind="painel" />
                   <strong>{tile.label}</strong>
                   <span>{tile.hint}</span>
                 </span>
@@ -269,55 +271,79 @@ export function CategoryTiles({ products, onSelectCategory }: CategoryTilesProps
    ========================================================================== */
 const STEPS = [
   {
-    icon: Palette,
-    title: 'Escolha peça, cor e tamanho',
-    desc: 'Toque nas cores direto no card ou abra a ficha para escolher escala e acabamento.',
+    title: 'Escolha a peça',
+    desc: 'Veja medidas, material e o modelo em 3D na ficha. Quer outra coisa? Peça sob medida.',
   },
   {
-    icon: Layers,
     title: 'A gente imprime camada por camada',
     desc: 'Sua peça é produzida sob demanda aqui na Ilha, com conferência de acabamento antes de sair.',
   },
   {
-    icon: Truck,
     title: 'Receba em São Luís',
-    desc: 'Entrega local por motoboy ou retirada combinada — você acompanha tudo pelo WhatsApp.',
+    desc: 'Entrega local por motoboy ou retirada combinada. Você acompanha o pedido na sua conta.',
   },
 ];
 
 export function HowItWorks() {
+  const listRef = useRef<HTMLOListElement>(null);
+
+  // As camadas são impressas uma a uma quando a seção aparece.
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    let cancelled = false;
+    let stop: (() => void) | undefined;
+    loadGsap().then((gsap) => {
+      if (!gsap || cancelled || list.getBoundingClientRect().top < window.innerHeight * 0.8) return;
+      const layers = list.querySelectorAll('.is-printed');
+      const refresh = () =>
+        list.querySelectorAll('[data-glass-host]').forEach((el) => el.dispatchEvent(new Event('glass-measure')));
+      gsap.set(layers, { scaleX: 0 });
+      stop = watchInView(
+        list,
+        (visible) => {
+          if (!visible) return;
+          stop?.();
+          gsap.to(layers, { scaleX: 1, duration: 0.55, ease: 'power2.inOut', stagger: 0.16, clearProps: 'transform', onUpdate: refresh });
+        },
+        0.2
+      );
+    });
+    return () => {
+      cancelled = true;
+      stop?.();
+    };
+  }, []);
+
   return (
-    <section id="como-funciona" className="section section--tight">
+    <section id="como-funciona" className="passos">
       <div className="container">
-        <div className="section-header" style={{ textAlign: 'center', alignItems: 'center' }} data-reveal="">
-          <span className="mono-eyebrow">
-            <span className="brand-stripe" aria-hidden="true" />
-            COMO FUNCIONA
-          </span>
-          <h2 className="section-heading" style={{ marginTop: 8 }}>
-            Da ideia à sua mão <em>em 3 passos.</em>
+        <div className="section-header" data-reveal="">
+          <h2 className="section-heading">
+            Da ideia à sua mão em 3 passos
           </h2>
         </div>
 
-        <ol className="steps-grid">
-          {STEPS.map((step, idx) => {
-            const Icon = step.icon;
-            return (
-              <li
-                key={step.title}
-                className="step-card liquid-glass-tile"
-                data-reveal=""
-                style={{ '--reveal-delay': `${idx * 90}ms` } as React.CSSProperties}
-              >
-                <span className="step-card__num">{String(idx + 1).padStart(2, '0')}</span>
-                <span className="step-card__icon">
-                  <Icon size={22} />
-                </span>
-                <h3 className="step-card__title">{step.title}</h3>
-                <p className="step-card__desc">{step.desc}</p>
-              </li>
-            );
-          })}
+        <ol className="steps-grid" ref={listRef}>
+          {STEPS.map((step, idx) => (
+            <li
+              key={step.title}
+              className="step"
+              data-reveal=""
+              style={{ '--reveal-delay': `${idx * 60}ms` } as React.CSSProperties}
+            >
+              <span className="step-card__layers" aria-hidden="true">
+                {STEPS.map((s, layer) => (
+                  <i key={s.title} className={layer <= idx ? 'is-printed' : undefined} />
+                ))}
+              </span>
+              <div className="step-card" data-glass-host="">
+                <LiquidGlass kind="claro" />
+              <h3 className="step-card__title">{step.title}</h3>
+              <p className="step-card__desc">{step.desc}</p>
+              </div>
+            </li>
+          ))}
         </ol>
       </div>
     </section>
@@ -336,25 +362,28 @@ export function FinalCta({ mosaicImages }: FinalCtaProps) {
     <section id="fale-com-a-gente" className="section section--tight">
       <div className="container final-cta-grid">
         <div className="final-cta-card" data-reveal="">
-          <span className="final-cta-card__stripe final-cta-card__stripe--a" aria-hidden="true" />
-          <span className="final-cta-card__stripe final-cta-card__stripe--b" aria-hidden="true" />
           <img
             src="/assets/brand/nex3d-mark-white.webp"
             alt=""
             aria-hidden="true"
             className="final-cta-card__watermark"
           />
-          <span className="final-cta-card__eyebrow">
-            <Wand2 size={14} /> SOB MEDIDA
-          </span>
-          <h2 className="final-cta-card__title">Tem uma ideia? <em>A gente imprime.</em></h2>
+          <img
+            src="/images/bichos/gatinho.webp"
+            alt=""
+            aria-hidden="true"
+            className="final-cta-card__bicho"
+            loading="lazy"
+            decoding="async"
+          />
+          <h2 className="final-cta-card__title">Tem uma ideia? A gente imprime</h2>
           <p className="final-cta-card__desc">
             Presente personalizado, peça de reposição, chaveiro da sua marca ou aquele objeto que só
             existe na sua cabeça. Mande a ideia, foto ou arquivo na nossa DM do Instagram e receba o
             orçamento.
           </p>
           <div className="final-cta-card__actions">
-            <a
+            <a data-glass-host=""
               href={STORE_CONFIG.instagramDmUrl}
               target="_blank"
               rel="noopener noreferrer"
@@ -363,7 +392,7 @@ export function FinalCta({ mosaicImages }: FinalCtaProps) {
                 spawnGlassRipple(e);
                 hapticTap(10);
               }}
-            >
+            ><LiquidGlass kind="claro" />
               <MessageCircle size={17} />
               Pedir orçamento na DM
               <ArrowRight size={17} />
@@ -371,14 +400,14 @@ export function FinalCta({ mosaicImages }: FinalCtaProps) {
           </div>
         </div>
 
-        <a
+        <a data-glass-host=""
           href={STORE_CONFIG.instagramUrl}
           target="_blank"
           rel="noopener noreferrer"
           className="insta-card liquid-glass-card"
           data-reveal=""
           style={{ '--reveal-delay': '90ms' } as React.CSSProperties}
-        >
+        ><LiquidGlass kind="cartao" />
           <div className="insta-card__head">
             <img src="/assets/brand/nex3d-tile.png" alt="" className="insta-card__avatar" />
             <div>
@@ -391,7 +420,7 @@ export function FinalCta({ mosaicImages }: FinalCtaProps) {
               <img key={src} src={src} alt="" loading="lazy" decoding="async" />
             ))}
           </div>
-          <span className="insta-card__cta">
+          <span data-glass-host="" className="insta-card__cta"><LiquidGlass kind="botao" />
             <Instagram size={17} />
             Seguir no Instagram
           </span>
@@ -493,7 +522,7 @@ export function WelcomeCoupon({ enabled, onNotify }: WelcomeCouponProps) {
       <div className="welcome-coupon__text">
         <strong>Primeira compra na NEX3D?</strong>
         <span>
-          Ganhe <b>{Math.round(rule.discountRate * 100)}% OFF</b> com o cupom
+          Ganhe <b>{Math.round(rule.discountRate * 100)}% off</b> com o cupom
         </span>
       </div>
       <button type="button" className="welcome-coupon__code ripple-host" onClick={(e) => { spawnGlassRipple(e); copyCode(); }}>

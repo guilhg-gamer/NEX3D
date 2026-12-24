@@ -38,6 +38,7 @@ import {
   formatPaymentMethodLabel,
   getOrderExpiresAtMs,
 } from '../utils/format';
+import { LiquidGlass } from './LiquidGlass';
 
 export type AccountRoute = '/criar-conta' | '/entrar' | '/minha-conta';
 
@@ -288,7 +289,7 @@ export function AccountPage({
       {/* Barra superior limpa da página dedicada */}
       <header className="account-page__topbar">
         <div className="container account-page__topbar-inner">
-          <button
+          <button data-glass-host=""
             type="button"
             className="btn btn--outline btn--sm ripple-host"
             onClick={(e) => {
@@ -296,7 +297,7 @@ export function AccountPage({
               hapticTap(8);
               onNavigate('/');
             }}
-          >
+          ><LiquidGlass kind="botao" />
             <ArrowLeft size={16} />
             Voltar para a loja
           </button>
@@ -324,7 +325,7 @@ export function AccountPage({
 
       <main className="container account-page__main">
         {effectiveView === '/criar-conta' && (
-          <div className="account-card liquid-glass-sheet anim-hero-in">
+          <div data-glass-host="" className="account-card liquid-glass-sheet anim-hero-in"><LiquidGlass kind="cartao" />
             <div className="account-card__head">
               <div className="account-region-pill liquid-glass-pill">
                 <MapPin size={13} />
@@ -427,12 +428,12 @@ export function AccountPage({
                 Li a <PrivacyLink /> e aceito os <TermsLink />.
               </LegalConsent>
 
-              <button
+              <button data-glass-host=""
                 type="submit"
                 disabled={submitting}
                 className="btn btn--primary btn--full ripple-host"
                 style={{ minHeight: 52 }}
-              >
+              ><LiquidGlass kind="cor" />
                 {submitting ? (
                   <>
                     <Loader2 size={17} className="spin" />
@@ -464,7 +465,7 @@ export function AccountPage({
         )}
 
         {effectiveView === '/entrar' && (
-          <div className="account-card account-card--compact liquid-glass-sheet anim-hero-in">
+          <div data-glass-host="" className="account-card account-card--compact liquid-glass-sheet anim-hero-in"><LiquidGlass kind="cartao" />
             <div className="account-card__head">
               <div className="account-region-pill liquid-glass-pill">
                 <MapPin size={13} />
@@ -545,12 +546,12 @@ export function AccountPage({
                 </div>
               </div>
 
-              <button
+              <button data-glass-host=""
                 type="submit"
                 disabled={submitting}
                 className="btn btn--primary btn--full ripple-host"
                 style={{ minHeight: 50, marginTop: 4 }}
-              >
+              ><LiquidGlass kind="cor" />
                 {submitting ? (
                   <>
                     <Loader2 size={17} className="spin" />
@@ -567,7 +568,7 @@ export function AccountPage({
 
             <div className="account-card__switch">
               <span>Ainda não tem conta?</span>
-              <button
+              <button data-glass-host=""
                 type="button"
                 className="btn btn--outline btn--sm ripple-host"
                 onClick={(e) => {
@@ -575,7 +576,7 @@ export function AccountPage({
                   hapticTap(8);
                   onNavigate('/criar-conta');
                 }}
-              >
+              ><LiquidGlass kind="botao" />
                 <UserPlus size={15} />
                 Criar conta agora
               </button>
@@ -584,7 +585,7 @@ export function AccountPage({
         )}
 
         {effectiveView === '/minha-conta' && user && (
-          <div className="account-card liquid-glass-sheet anim-hero-in">
+          <div data-glass-host="" className="account-card liquid-glass-sheet anim-hero-in"><LiquidGlass kind="cartao" />
             <div
               className="liquid-glass-tile"
               style={{
@@ -612,12 +613,12 @@ export function AccountPage({
 
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {onOpenSupport && (
-                  <button
+                  <button data-glass-host=""
                     type="button"
                     className="btn btn--outline btn--sm"
                     onClick={() => onOpenSupport()}
                     style={{ position: 'relative' }}
-                  >
+                  ><LiquidGlass kind="botao" />
                     <Headphones size={14} />
                     Suporte
                     {supportUnread > 0 && (
@@ -641,7 +642,7 @@ export function AccountPage({
                     )}
                   </button>
                 )}
-                <button type="button" className="btn btn--outline btn--sm" onClick={handleLogoutClick}>
+                <button data-glass-host="" type="button" className="btn btn--outline btn--sm" onClick={handleLogoutClick}><LiquidGlass kind="botao" />
                   <LogOut size={14} />
                   Sair
                 </button>
@@ -716,12 +717,12 @@ export function AccountPage({
                   <p style={{ fontSize: '0.86rem', color: 'var(--ink-muted)', marginTop: 6 }}>
                     Volte para a loja, escolha sua peça 3D e acompanhe tudo salvo aqui!
                   </p>
-                  <button
+                  <button data-glass-host=""
                     type="button"
                     className="btn btn--primary btn--sm"
                     style={{ marginTop: 16 }}
                     onClick={() => onNavigate('/')}
-                  >
+                  ><LiquidGlass kind="cor" />
                     Explorar coleção
                   </button>
                 </div>
@@ -779,7 +780,7 @@ export function AccountPage({
                               {formatBRL(ord.total)}
                             </strong>
                             {ord.items.length > 0 && (
-                              <button
+                              <button data-glass-host=""
                                 type="button"
                                 className="btn btn--primary btn--sm ripple-host"
                                 onClick={(e) => {
@@ -787,7 +788,7 @@ export function AccountPage({
                                   hapticTap(10);
                                   onReorderItems(ord.items);
                                 }}
-                              >
+                              ><LiquidGlass kind="cor" />
                                 <RotateCcw size={14} />
                                 Pedir novamente
                               </button>
@@ -955,11 +956,11 @@ export function AccountPage({
                   </div>
                 </div>
 
-                <button
+                <button data-glass-host=""
                   type="submit"
                   disabled={savingProfile}
                   className="btn btn--primary btn--full"
-                >
+                ><LiquidGlass kind="cor" />
                   {savingProfile ? (
                     <>
                       <Loader2 size={16} className="spin" /> Salvando...
@@ -1133,7 +1134,7 @@ export function AccountPage({
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {isPending && (
-                  <button
+                  <button data-glass-host=""
                     type="button"
                     className="btn btn--primary btn--full ripple-host"
                     style={{ minHeight: 50 }}
@@ -1143,7 +1144,7 @@ export function AccountPage({
                       setSelectedOrderCode(null);
                       onResumeOrder(ord.orderCode);
                     }}
-                  >
+                  ><LiquidGlass kind="cor" />
                     Voltar ao pagamento
                     <ArrowRight size={17} />
                   </button>
@@ -1163,25 +1164,25 @@ export function AccountPage({
                       Acompanhar no WhatsApp
                     </a>
                     {onOpenSupport && (
-                      <button
+                      <button data-glass-host=""
                         type="button"
                         className="btn btn--outline btn--full btn--sm"
                         onClick={() => {
                           setSelectedOrderCode(null);
                           onOpenSupport(ord.orderCode);
                         }}
-                      >
+                      ><LiquidGlass kind="botao" />
                         <Headphones size={15} />
                         Preciso de ajuda com este pedido
                       </button>
                     )}
                     {ord.receiptUrl && (
-                      <a
+                      <a data-glass-host=""
                         href={ord.receiptUrl}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="btn btn--outline btn--full btn--sm"
-                      >
+                      ><LiquidGlass kind="botao" />
                         <ExternalLink size={15} />
                         Ver comprovante
                       </a>
@@ -1190,14 +1191,14 @@ export function AccountPage({
                 )}
 
                 {isCanceled && ord.items.length > 0 && (
-                  <button
+                  <button data-glass-host=""
                     type="button"
                     className="btn btn--primary btn--full"
                     onClick={() => {
                       setSelectedOrderCode(null);
                       onReorderItems(ord.items);
                     }}
-                  >
+                  ><LiquidGlass kind="cor" />
                     <RotateCcw size={16} />
                     Pedir novamente
                   </button>

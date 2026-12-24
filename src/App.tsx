@@ -533,14 +533,14 @@ export function App() {
         {CATEGORIES.map((cat) => {
           const active = category === cat.id;
           return (
-            <button
+            <button data-glass-host=""
               key={cat.id}
               type="button"
               role="tab"
               aria-selected={active}
               className={`cat-pill ${active ? 'cat-pill--active' : ''}`}
               onClick={() => setCategory(cat.id)}
-            >
+            >{!active && <LiquidGlass kind="botao" />}
               <span>{cat.label}</span>
               <span className="cat-pill__count">{cat.countLabel}</span>
             </button>
@@ -560,21 +560,21 @@ export function App() {
         >
           <SlidersHorizontal size={14} />
         </span>
-        <span className="select-wrap">
+        <span data-glass-host="" className="select-wrap"><LiquidGlass kind="botao" />
           <select
             className="filter-select"
             value={materialFilter}
             onChange={(e) => setMaterialFilter(e.target.value as MaterialCode | 'todos')}
             aria-label="Filtrar por material"
           >
-            <option value="todos">Todos os Materiais</option>
+            <option value="todos">Todos os materiais</option>
             <option value="PLA+ Matte">PLA+ Matte</option>
             <option value="PLA Silk">PLA Silk (Dourado)</option>
           </select>
           <ChevronDown size={14} className="select-wrap__icon" aria-hidden="true" />
         </span>
 
-        <span className="select-wrap">
+        <span data-glass-host="" className="select-wrap"><LiquidGlass kind="botao" />
           <select
             className="filter-select"
             value={sortBy}
@@ -582,8 +582,8 @@ export function App() {
             aria-label="Ordenar coleção"
           >
             <option value="featured">Destaques</option>
-            <option value="price-asc">Menor Preço</option>
-            <option value="price-desc">Maior Preço</option>
+            <option value="price-asc">Menor preço</option>
+            <option value="price-desc">Maior preço</option>
             <option value="newest">Lançamentos</option>
           </select>
           <ChevronDown size={14} className="select-wrap__icon" aria-hidden="true" />
@@ -607,7 +607,7 @@ export function App() {
         <p style={{ fontSize: '0.88rem', color: 'var(--ink-muted)', marginTop: 6 }}>
           Limpe o filtro de material ou explore toda a coleção NEX3D.
         </p>
-        <button
+        <button data-glass-host=""
           type="button"
           className="btn btn--primary btn--sm"
           style={{ marginTop: 16 }}
@@ -615,8 +615,8 @@ export function App() {
             setCategory('todos');
             setMaterialFilter('todos');
           }}
-        >
-          Mostrar Todas as Peças
+        ><LiquidGlass kind="cor" />
+          Mostrar todas as peças
         </button>
       </div>
     ) : (
@@ -639,13 +639,6 @@ export function App() {
 
   return (
     <>
-      {/* Camada de luz ambiente NEX3D para refração real do efeito Liquid Glass */}
-      <div className="ambient-glass-bg" aria-hidden="true" data-glass-skip="">
-        <span className="ambient-orb ambient-orb--1" />
-        <span className="ambient-orb ambient-orb--2" />
-        <span className="ambient-orb ambient-orb--3" />
-      </div>
-
       <Suspense fallback={
         <div className="account-page" role="status" aria-label="Carregando página">
           <main className="container account-page__main" style={{ justifyContent: 'center' }}>
@@ -657,10 +650,10 @@ export function App() {
         !authChecked || !user ? (
           <div className="account-page">
             <main className="container account-page__main">
-              <div
+              <div data-glass-host=""
                 className="account-card liquid-glass-sheet"
                 style={{ textAlign: 'center', padding: '48px 28px', marginInline: 'auto' }}
-              >
+              ><LiquidGlass kind="cartao" />
                 <Loader2 size={28} className="spin" color="#00AEFF" style={{ margin: '0 auto 14px' }} />
                 <h2 className="account-card__title" style={{ fontSize: '1.15rem' }}>
                   Verificando sua conta...
@@ -813,9 +806,9 @@ export function App() {
       ) : (
       <main>
         <Hero
-          featuredProduct={PRODUCTS[0]}
-          onSelectFeatured={(p) => setActiveProduct({ product: p, color: p.colors[0] })}
-          onQuickAddFeatured={quickAddProduct}
+          products={bestSellers}
+          onOpenProduct={(p) => setActiveProduct({ product: p, color: p.colors[0] })}
+          onQuickAdd={quickAddProduct}
         />
 
         <BestSellersRail

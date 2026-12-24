@@ -166,10 +166,6 @@ export function Header({
             <ShoppingBag size={16} />
             <span className="floating-bag-btn__count">{cartCount}</span>
           </button>
-
-          <a href="/catalogo" onClick={openCatalog} className="floating-menu-btn floating-menu-btn--desktop">
-            Catálogo
-          </a>
         </div>
       </div>
     </header>

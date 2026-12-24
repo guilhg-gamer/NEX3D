@@ -1,0 +1,406 @@
+/* ==========================================================================
+   NEX3D — Vitrine: um bichinho por vez, no palco da cor dele
+   A cor troca em faixas horizontais, como camadas saindo do bico.
+   ========================================================================== */
+.vitrine {
+  --bicho-h: min(128vw, 540px);
+  position: relative;
+  isolation: isolate;
+  z-index: 2;
+  margin: -32px 8px 0; /* sobe na abertura: a peça espia por cima do azul */
+  color: var(--palco-tinta);
+  touch-action: pan-y;
+}
+
+.vitrine__fundo {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  border-radius: 28px;
+  background: var(--palco-fundo);
+}
+
+/* linhas de camada impressas no palco inteiro */
+.vitrine__fundo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(180deg, rgb(0 0 0 / 0.07) 0 1px, transparent 1px 7px);
+  pointer-events: none;
+}
+
+.vitrine__camada {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: calc(12.5% + 1px);
+  transform: scaleX(0);
+}
+
+.vitrine__camada:nth-child(2) { top: 12.5%; }
+.vitrine__camada:nth-child(3) { top: 25%; }
+.vitrine__camada:nth-child(4) { top: 37.5%; }
+.vitrine__camada:nth-child(5) { top: 50%; }
+.vitrine__camada:nth-child(6) { top: 62.5%; }
+.vitrine__camada:nth-child(7) { top: 75%; }
+.vitrine__camada:nth-child(8) { top: 87.5%; }
+
+.vitrine__palavra {
+  position: absolute;
+  top: calc(var(--bicho-h) * 0.3);
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-family: var(--font-brand);
+  font-size: min(calc(88vw / var(--palco-letras)), 19vw);
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--palco-palavra);
+}
+
+.vitrine__grade {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  padding-bottom: 32px;
+}
+
+/* a peça passa da borda de cima do palco e invade a abertura */
+.vitrine__bicho {
+  order: -2;
+  height: var(--bicho-h);
+  aspect-ratio: 400 / 720;
+  margin-top: -56px;
+  cursor: pointer;
+  border-radius: 24px;
+}
+
+.vitrine__escolha {
+  order: -1;
+  display: flex;
+  gap: 12px;
+}
+
+.vitrine__mini {
+  position: relative;
+  width: 60px;
+  height: 60px;
+  overflow: hidden;
+  border-radius: 16px;
+  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.55);
+  transition: transform 180ms var(--ease-out), box-shadow 180ms var(--ease-out);
+}
+
+.vitrine__mini img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.8);
+}
+
+.vitrine__mini[aria-pressed='true'] {
+  box-shadow: 0 0 0 4px var(--palco-tinta);
+  transform: translateY(-4px);
+}
+
+.vitrine__mini:active {
+  transform: scale(0.95);
+}
+
+.vitrine__info,
+.vitrine__compra {
+  width: 100%;
+  max-width: 440px;
+}
+
+.vitrine__info {
+  margin-top: 8px;
+}
+
+.vitrine__nome {
+  font-family: var(--font-brand);
+  font-size: clamp(1.45rem, 2.5vw, 2.1rem);
+  font-weight: 600;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+
+.vitrine__desc {
+  margin-top: 12px;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.vitrine__preco {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+}
+
+.vitrine__preco strong {
+  font-family: var(--font-brand);
+  font-size: clamp(2rem, 3.4vw, 2.9rem);
+  font-weight: 600;
+  line-height: 1;
+}
+
+.vitrine__preco span {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.vitrine__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.vitrine__btn {
+  position: relative;
+  overflow: hidden;
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 0 24px;
+  border-radius: 16px;
+  border: 2px solid var(--palco-tinta);
+  color: var(--palco-tinta);
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: transform 160ms var(--ease-out), background-color 160ms, color 160ms;
+}
+
+.vitrine__btn--cheio {
+  background: var(--palco-tinta);
+  color: var(--palco-inverso);
+}
+
+.vitrine__btn:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) {
+  .vitrine__btn:not(.vitrine__btn--cheio):hover {
+    background: var(--palco-tinta);
+    color: var(--palco-inverso);
+  }
+  .vitrine__btn--cheio:hover,
+  .vitrine__mini:hover {
+    transform: translateY(-2px);
+  }
+  .vitrine__mini[aria-pressed='true']:hover {
+    transform: translateY(-4px);
+  }
+}
+
+.vitrine button:focus-visible {
+  outline: 3px solid var(--palco-tinta);
+  outline-offset: 4px;
+}
+
+@media (min-width: 960px) {
+  .vitrine {
+    --bicho-h: 760px;
+    margin: -48px 16px 0;
+  }
+
+  .vitrine__fundo {
+    border-radius: 40px;
+  }
+
+  .vitrine__palavra {
+    top: 72px;
+    font-size: min(calc(90vw / var(--palco-letras)), 16vw);
+  }
+
+  .vitrine__grade {
+    grid-template-columns: minmax(0, 1fr) 380px minmax(0, 1fr);
+    grid-template-rows: 1fr auto;
+    column-gap: 32px;
+    row-gap: 24px;
+    min-height: 720px;
+    padding-bottom: 48px;
+    align-items: end;
+  }
+
+  .vitrine__info {
+    grid-column: 1;
+    grid-row: 1;
+    order: 0;
+    justify-self: start;
+    margin: 0;
+    max-width: 380px;
+  }
+
+  .vitrine__escolha {
+    grid-column: 1;
+    grid-row: 2;
+    order: 0;
+    justify-self: start;
+  }
+
+  .vitrine__mini {
+    width: 72px;
+    height: 72px;
+  }
+
+  .vitrine__bicho {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    order: 0;
+    align-self: start;
+    margin-top: -88px;
+  }
+
+  .vitrine__compra {
+    grid-column: 3;
+    grid-row: 1 / 3;
+    justify-self: end;
+    max-width: 340px;
+  }
+
+  .vitrine__acoes {
+    flex-direction: column;
+  }
+}
+
+/* etiquetas que apontam para a peça (só no PC, onde há espaço dos lados) */
+.vitrine__etiqueta {
+  display: none;
+}
+
+@media (min-width: 1100px) {
+  .vitrine__etiqueta {
+    position: absolute;
+    z-index: 1;
+    display: block;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: var(--palco-tinta);
+    color: var(--palco-inverso);
+    font-size: 0.95rem;
+    font-weight: 600;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  .vitrine__etiqueta::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    width: 72px;
+    height: 2px;
+    background: var(--palco-tinta);
+  }
+
+  .vitrine__etiqueta--a {
+    top: 340px;
+    right: calc(50% + 176px);
+    rotate: -3deg;
+  }
+
+  .vitrine__etiqueta--a::before {
+    left: 100%;
+  }
+
+  .vitrine__etiqueta--b {
+    top: 400px;
+    left: calc(50% + 160px);
+    rotate: 3deg;
+  }
+
+  .vitrine__etiqueta--b::before {
+    right: 100%;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Bichinho articulado: partes aninhadas, cada uma gira na sua junta
+   -------------------------------------------------------------------------- */
+.bicho,
+.bicho__parte,
+.bicho__parte > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.bicho {
+  position: relative;
+  display: block;
+  user-select: none;
+}
+
+.bicho__parte > img {
+  pointer-events: none;
+}
+
+@media (min-width: 960px) {
+  .bicho {
+    filter: drop-shadow(0 28px 28px rgb(0 0 0 / 0.28));
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Percurso do bico: linhas que repetem o contorno do N pela abertura
+   -------------------------------------------------------------------------- */
+.hero-percurso {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 277.8%;
+  max-width: none;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  animation: nexFadeIn 1.4s ease 0.3s backwards;
+}
+
+/* --------------------------------------------------------------------------
+   Peça recortada sobre a cor dela, nos cartões
+   -------------------------------------------------------------------------- */
+.palco-mini.palco-mini {
+  box-shadow: none;
+}
+
+.palco-mini.palco-mini::after {
+  background: repeating-linear-gradient(180deg, rgb(0 0 0 / 0.07) 0 1px, transparent 1px 6px);
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.palco-mini.palco-mini > img {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  object-fit: contain;
+  transform: rotate(8deg) scale(1.02);
+  transition: transform 420ms var(--ease-out);
+}
+
+@media (hover: hover) {
+  .rail-card:hover .palco-mini > img,
+  .product-card:hover .palco-mini > img {
+    transform: rotate(-6deg) scale(1.1);
+  }
+}
+
+.product-card__media.palco-mini > :not(img) {
+  z-index: 2;
+}

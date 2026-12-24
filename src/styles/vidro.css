@@ -1,0 +1,258 @@
+/* ==========================================================================
+   NEX3D — Vidro líquido no site todo
+   Vidro só aparece quando há cor atrás. Por isso os fios de filamento passam por
+   trás dos cartões: a borda do vidro entorta os fios.
+   A refração vem de src/components/LiquidGlass.tsx; aqui fica o vidro em CSS que
+   aparece antes dela, ou quando o aparelho não tem WebGL2.
+   ========================================================================== */
+.rail-viewport,
+#duvidas,
+#fale-com-a-gente,
+.catalog-page__body,
+.account-page__main {
+  background: url('/assets/brand/filamento.webp') center / 1600px auto no-repeat;
+}
+
+/* o motor do vidro lê o tamanho em px ou %, não max() */
+@media (min-width: 1601px) {
+  .rail-viewport,
+  #duvidas,
+  #fale-com-a-gente,
+  .catalog-page__body,
+  .account-page__main {
+    background-size: 100% auto;
+  }
+}
+
+#duvidas {
+  background-position: 50% 200px; /* abaixo do título */
+}
+
+@media (max-width: 767px) {
+  .rail-viewport,
+  #duvidas,
+  #fale-com-a-gente,
+  .catalog-page__body,
+  .account-page__main {
+    background-size: 1240px auto;
+  }
+
+  .category-tiles--two {
+    grid-template-columns: 1fr;
+  }
+
+  .category-tiles--two .category-tile {
+    aspect-ratio: 5 / 4;
+  }
+}
+
+.rail-card,
+.product-card,
+.faq-item,
+.insta-card,
+.facts__list,
+.account-card {
+  position: relative;
+  isolation: isolate;
+  background: rgb(10 17 34 / 0.84);
+  border: 1px solid rgb(207 234 255 / 0.18);
+}
+
+/* sobre o vidro, o cinza mais apagado sobe um tom */
+.rail-card,
+.product-card,
+.faq-item,
+.insta-card,
+.account-card {
+  --ink-muted: #b4bdce;
+  --ink-secondary: #c3ccdb;
+}
+
+/* perguntas: cada uma é uma placa de vidro */
+.faq-list {
+  gap: 12px;
+  border-top: 0;
+}
+
+.faq-item {
+  border-radius: 20px;
+}
+
+.faq-item__trigger {
+  padding: 20px 24px;
+}
+
+.faq-item__body {
+  padding: 0 56px 24px 24px;
+}
+
+.account-card__title + .account-card__subtitle {
+  margin-top: 8px;
+}
+
+/* condições da loja */
+.facts__list {
+  padding: 24px;
+  border-radius: 24px;
+}
+
+/* passos: as camadas impressas atravessam por trás da placa */
+.step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.step .step-card__layers {
+  gap: 8px;
+  padding: 0 0 0 16px;
+  margin-bottom: -56px;
+}
+
+.step .step-card__layers i {
+  height: 32px;
+}
+
+.step .step-card {
+  position: relative;
+  isolation: isolate;
+  flex: 1;
+  margin-right: 16px;
+  padding: 24px;
+  border-radius: 24px;
+  background: rgb(255 255 255 / 0.86);
+  border: 1px solid #fff;
+}
+
+/* blocos de categoria: a legenda fica numa placa */
+.category-tile__text {
+  position: relative;
+  isolation: isolate;
+  margin: 0 -4px -4px;
+  padding: 16px 56px 16px 16px;
+  border-radius: 16px;
+  background: rgb(10 17 34 / 0.72);
+  border: 1px solid rgb(255 255 255 / 0.2);
+}
+
+.category-tile__text span {
+  color: #e6edf8;
+}
+
+/* vitrine */
+.vitrine__btn {
+  isolation: isolate;
+}
+
+.vitrine__btn:not(.vitrine__btn--cheio),
+.vitrine__escolha {
+  background: rgb(255 255 255 / 0.16);
+  border: 1px solid rgb(255 255 255 / 0.5);
+}
+
+.vitrine__escolha {
+  position: relative;
+  isolation: isolate;
+  padding: 12px;
+  border-radius: 28px;
+}
+
+.vitrine__etiqueta {
+  isolation: isolate;
+}
+
+@media (min-width: 1100px) {
+  .vitrine__etiqueta {
+    border-radius: 14px;
+    padding: 12px 16px;
+    background: rgb(255 255 255 / 0.16);
+    border: 1px solid rgb(255 255 255 / 0.5);
+    color: var(--palco-tinta);
+  }
+
+  .vitrine__etiqueta[data-glass-ready]::before {
+    display: block;
+  }
+}
+
+@media (hover: hover) {
+  .vitrine__btn:not(.vitrine__btn--cheio):hover {
+    background: rgb(255 255 255 / 0.3);
+    color: var(--palco-tinta);
+  }
+}
+
+/* filtros do catálogo: o vidro é a moldura, o seletor fica transparente por cima */
+.catalog-filters-right .select-wrap {
+  isolation: isolate;
+  border-radius: var(--radius-pill);
+  background: rgb(10 17 34 / 0.6);
+}
+
+.catalog-filters-right .filter-select {
+  background: transparent;
+  box-shadow: none;
+}
+
+.cat-pill {
+  position: relative;
+  isolation: isolate;
+}
+
+.cat-pill--active[data-glass-ready] {
+  color: #06101f;
+}
+
+.rail-arrow,
+.product-badge {
+  position: relative;
+  isolation: isolate;
+}
+
+.rail-card__add,
+.final-cta-btn,
+.insta-card__cta {
+  isolation: isolate;
+}
+
+.final-cta-btn,
+.insta-card__cta {
+  position: relative;
+}
+
+/* --------------------------------------------------------------------------
+   Celular: peças grandes com vidro em CSS (desfoque + luz na borda). A refração
+   em WebGL nelas derrubava a rolagem.
+   -------------------------------------------------------------------------- */
+@media not all and (min-width: 960px) and (hover: hover) {
+  .rail-card,
+  .product-card,
+  .faq-item,
+  .insta-card,
+  .facts__list,
+  .account-card,
+  .category-tile__text {
+    -webkit-backdrop-filter: blur(7px) saturate(170%);
+    backdrop-filter: blur(7px) saturate(170%);
+    background:
+      linear-gradient(155deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.02) 34%, rgb(255 255 255 / 0) 70%, rgb(143 216 255 / 0.1)),
+      rgb(10 17 34 / 0.66);
+    border-color: rgb(207 234 255 / 0.3);
+    box-shadow:
+      inset 0 1.5px 1px rgb(255 255 255 / 0.42),
+      inset 1.5px 0 1px rgb(255 255 255 / 0.14),
+      inset 0 -1.5px 2px rgb(143 216 255 / 0.24);
+  }
+
+  .step .step-card,
+  .final-cta-btn--light,
+  .cat-pill--active {
+    -webkit-backdrop-filter: blur(6px) saturate(180%);
+    backdrop-filter: blur(6px) saturate(180%);
+    background: linear-gradient(160deg, rgb(255 255 255 / 0.92), rgb(255 255 255 / 0.68));
+    box-shadow:
+      inset 0 2px 1px #fff,
+      inset 0 -2px 3px rgb(20 16 10 / 0.1),
+      0 14px 28px -18px rgb(20 16 10 / 0.5);
+  }
+}

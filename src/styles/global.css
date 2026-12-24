@@ -106,13 +106,9 @@ section[id] {
 .mono-eyebrow {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--nex-ice);
+  gap: 8px;
+  font-size: 0.84rem;
+  color: var(--ink-secondary);
 }
 
 .mono-eyebrow--dark {
@@ -130,9 +126,7 @@ section[id] {
   margin-block: 5px;
   border-radius: 2px;
   background: var(--nex-cyan);
-  box-shadow:
-    0 -4px 0 rgba(0, 174, 255, 0.55),
-    0 4px 0 rgba(0, 174, 255, 0.22);
+  box-shadow: 0 -4px 0 rgba(0, 174, 255, 0.55), 0 4px 0 rgba(0, 174, 255, 0.22);
 }
 
 .mono-eyebrow-dot {
@@ -141,15 +135,13 @@ section[id] {
   flex-shrink: 0;
   border-radius: 50%;
   background: var(--nex-cyan);
-  box-shadow:
-    0 0 0 3px rgba(0, 174, 255, 0.16),
-    0 0 12px rgba(0, 174, 255, 0.85);
+  box-shadow: 0 0 0 3px rgba(0, 174, 255, 0.16);
 }
 
 .section-heading {
   font-family: var(--font-brand);
   font-size: clamp(1.3rem, 2.9vw, 2.3rem);
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1.1;
   letter-spacing: 0;
   color: var(--ink-primary);
@@ -159,25 +151,9 @@ section[id] {
 /* Palavra de destaque: mesma fonte da marca, com a luz azul (como o "3D" da logo) */
 .section-heading em {
   font-style: normal;
-  background: var(--grad-text);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
 }
 
 /* Serifa itálica de apoio (fora dos títulos) */
-.accent-serif {
-  font-family: var(--font-accent);
-  font-style: italic;
-  font-weight: 400;
-  font-size: 1.1em;
-  letter-spacing: -0.01em;
-  padding-right: 0.08em;
-  background: var(--grad-text);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
 
 .section-subtitle {
   font-size: clamp(0.96rem, 1.3vw, 1.06rem);
@@ -201,15 +177,15 @@ section[id] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 9px;
+  gap: 8px;
   min-height: 46px;
-  padding: 0 22px;
+  padding: 0 24px;
   border-radius: 14px;
   border: 1px solid transparent;
   font-family: var(--font-display);
-  font-weight: 700;
+  font-weight: 600;
   font-size: 0.92rem;
-  letter-spacing: -0.01em;
+  letter-spacing: 0;
   white-space: nowrap;
   transition:
     transform 220ms var(--ease-out),
@@ -232,33 +208,10 @@ section[id] {
 .btn--primary {
   color: #ffffff;
   background: var(--grad-button);
+  background-color: #0a62f5; /* cor do vidro pintado */
   border-color: rgba(140, 200, 255, 0.42);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.36),
-    inset 0 -3px 8px rgba(0, 30, 120, 0.32),
-    0 12px 26px -10px rgba(0, 102, 255, 0.8);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.36);
   text-shadow: 0 1px 1px rgba(0, 30, 110, 0.3);
-}
-
-/* Brilho que atravessa o botão no hover (só transform: barato na GPU) */
-.btn--primary::after {
-  content: '';
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 60%;
-  z-index: -1;
-  background: linear-gradient(100deg, transparent 0%, rgba(255, 255, 255, 0.34) 50%, transparent 100%);
-  /* 2D de propósito: translate3d parado criava uma camada de GPU por botão */
-  transform: translateX(-130%) skewX(-18deg);
-  transition: transform 700ms var(--ease-out);
-  pointer-events: none;
-}
-
-/* Toque não tem hover: o brilho nunca aparece, então nem existe */
-@media (hover: none) {
-  .btn--primary::after {
-    display: none;
-  }
 }
 
 .btn--dark {
@@ -269,9 +222,8 @@ section[id] {
 
 .btn--ghost-dark {
   color: #ffffff;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.035) 100%);
-  border-color: rgba(255, 255, 255, 0.15);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  background: var(--bg-surface-elevated);
+  border-color: var(--border-strong);
 }
 
 .btn--outline {
@@ -282,24 +234,16 @@ section[id] {
 
 .btn--whatsapp {
   color: #ffffff;
-  background: linear-gradient(180deg, #2fcf6c 0%, #17a34a 100%);
+  background: #12793a;
   border-color: rgba(140, 255, 180, 0.35);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.3),
-    0 12px 26px -12px rgba(22, 163, 74, 0.8);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
 }
 
 @media (hover: hover) {
   .btn--primary:hover {
     filter: brightness(1.08);
     transform: translateY(-1px);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.42),
-      inset 0 -3px 8px rgba(0, 30, 120, 0.3),
-      0 18px 36px -12px rgba(0, 120, 255, 0.9);
-  }
-  .btn--primary:hover::after {
-    transform: translateX(260%) skewX(-18deg);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42);
   }
   .btn--dark:hover {
     background: var(--nex-blue-hover);
@@ -322,7 +266,7 @@ section[id] {
 
 .btn--sm {
   min-height: 38px;
-  padding: 0 15px;
+  padding: 0 16px;
   border-radius: 12px;
   font-size: 0.82rem;
 }
@@ -333,9 +277,9 @@ section[id] {
 
 /* Confirmação ao adicionar item */
 .is-added {
-  background: linear-gradient(180deg, #34d27a 0%, #16a34a 100%) !important;
+  background: #12793a !important;
   border-color: rgba(160, 255, 200, 0.45) !important;
-  box-shadow: 0 12px 28px -10px rgba(34, 197, 94, 0.8) !important;
+  box-shadow: none;
 }
 
 /* --------------------------------------------------------------------------

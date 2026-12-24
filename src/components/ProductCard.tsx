@@ -3,6 +3,7 @@ import { Box, Check, Clock, Eye, Heart, Plus, ShoppingBag } from 'lucide-react';
 import { hapticTap, spawnGlassRipple } from '../hooks/useAndroidUX';
 import type { FilamentColor, Product } from '../types';
 import { formatBRL, getInstallmentText, getPixPrice } from '../utils/format';
+import { isStoreOpen } from '../utils/launch';
 import { getDiscountPercent } from './ConversionSections';
 import { LiquidGlass } from './LiquidGlass';
 
@@ -32,18 +33,20 @@ export function ProductCard({
     if (e) spawnGlassRipple(e);
     hapticTap([10, 22, 12]);
     onQuickAdd(product, selectedColor);
+    if (!isStoreOpen()) return;
     setJustAdded(true);
     window.setTimeout(() => setJustAdded(false), 950);
   }
 
   return (
-    <article
+    <article data-glass-host=""
       className="product-card liquid-glass-card"
       data-reveal=""
       style={{ '--reveal-delay': `${Math.min((index % 4) * 65, 220)}ms` } as React.CSSProperties}
-    >
+    ><LiquidGlass kind="cartao" />
       <div
-        className="product-card__media"
+        className={`product-card__media ${product.stage ? 'palco-mini' : ''}`}
+        style={product.stage && { backgroundColor: product.stage.background }}
         onClick={() => onOpenDetails(product, selectedColor)}
         role="button"
         tabIndex={0}
@@ -56,7 +59,7 @@ export function ProductCard({
         aria-label={`Ver detalhes de ${product.name}`}
       >
         <img
-          src={product.image}
+          src={product.stage?.cutout ?? product.image}
           alt={product.name}
           className="product-card__img"
           loading="lazy"
@@ -65,13 +68,13 @@ export function ProductCard({
 
         <div className="product-card__top-bar">
           {product.badge ? (
-            <span
+            <span data-glass-host=""
               className={`product-badge ${
                 product.badge === 'Exclusivo' || product.badge === 'Novo'
                   ? 'product-badge--blue'
                   : ''
               }`}
-            >
+            ><LiquidGlass kind="painel" />
               {product.badge}
             </span>
           ) : (
@@ -104,7 +107,7 @@ export function ProductCard({
         )}
 
         <div className="product-card__quick-desktop">
-          <button
+          <button data-glass-host=""
             type="button"
             className={`btn btn--primary btn--sm ripple-host ${justAdded ? 'is-added' : ''}`}
             style={{ flex: 1 }}
@@ -112,7 +115,7 @@ export function ProductCard({
               e.stopPropagation();
               triggerQuickAdd(e);
             }}
-          >
+          ><LiquidGlass kind="cor" />
             {justAdded ? (
               <>
                 <Check size={15} strokeWidth={2.6} />
@@ -125,7 +128,7 @@ export function ProductCard({
               </>
             )}
           </button>
-          <button
+          <button data-glass-host=""
             type="button"
             className="btn btn--outline btn--sm liquid-glass-pill"
             style={{ padding: '0 12px', color: '#FFFFFF' }}
@@ -134,7 +137,7 @@ export function ProductCard({
               onOpenDetails(product, selectedColor);
             }}
             aria-label="Inspecionar peça"
-          >
+          ><LiquidGlass kind="lente" />
             <Eye size={16} />
           </button>
         </div>
@@ -206,15 +209,15 @@ export function ProductCard({
             </span>
           </div>
 
-          <button
+          <button data-glass-host=""
             type="button"
             className={`btn btn--primary btn--sm product-card__mobile-add ripple-host ${justAdded ? 'is-added' : ''}`}
             onClick={(e) => triggerQuickAdd(e)}
-          >
+          ><LiquidGlass kind="cor" />
             {justAdded ? (
               <>
                 <Check size={15} strokeWidth={2.6} />
-                Adicionado!
+                Adicionado
               </>
             ) : (
               <>

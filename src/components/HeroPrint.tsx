@@ -167,15 +167,14 @@ export function HeroPrint() {
 
   return (
     <div className="hero-stage" ref={stageRef} aria-hidden="true">
-      <div className="hero-stage__floor" />
       <div className="hero-stage__tilt">
         <div className="hero-plate">
           <span className="hero-plate__ring hero-plate__ring--1" />
           <span className="hero-plate__ring hero-plate__ring--2" />
           <span className="hero-plate__ring hero-plate__ring--3" />
-          <span className="hero-plate__pulse" />
         </div>
 
+        <img className="hero-percurso" src="/assets/brand/percurso-n.svg" alt="" draggable={false} decoding="async" />
         <div className="hero-print">
           <div className="hero-print__float">
             <img className="hero-print__guide" src={MARK} alt="" draggable={false} />
@@ -225,12 +224,6 @@ export function HeroPrint() {
             </div>
           </div>
         </div>
-
-        <span className="hero-spark hero-spark--1" />
-        <span className="hero-spark hero-spark--2" />
-        <span className="hero-spark hero-spark--3" />
-        <span className="hero-spark hero-spark--4" />
-        <span className="hero-spark hero-spark--5" />
       </div>
     </div>
   );

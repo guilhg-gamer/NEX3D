@@ -32,6 +32,24 @@ export interface PrintFinishOption {
   priceDelta: number;
 }
 
+/** Palco colorido da peça na vitrine. Sem isto, o site usa a foto normal. */
+export interface ProductStage {
+  /** foto recortada, fundo transparente (400 × 720) */
+  cutout: string;
+  /** desenho das juntas em Bicho.tsx */
+  rig: 'rabo-longo' | 'pendurado' | 'foca';
+  background: string;
+  /** cor do texto sobre o palco e a cor que contrasta com ela, para o botão cheio */
+  ink: string;
+  inverse: string;
+  /** palavra gigante atrás da peça, cor e largura dela em em (fonte NEX3D) */
+  word: string;
+  wordColor: string;
+  wordEm: number;
+  /** object-position que enquadra o rosto na miniatura */
+  face: string;
+}
+
 export interface Product {
   id: string;
   sku: string;
@@ -44,6 +62,7 @@ export interface Product {
   price: number;
   compareAtPrice?: number;
   image: string;
+  stage?: ProductStage;
   model3d?: string;
   material: MaterialCode;
   layerHeight: string;

@@ -1,6 +1,10 @@
 /* ==========================================================================
-   NEX3D — Design Tokens · Identidade "Luz em Camadas" (v2 · 2026)
-   Galeria escura + luz azul da marca + vidro líquido nas peças flutuantes.
+   NEX3D — Design Tokens · "Bancada à noite" (v3)
+   Direção: mesa preta da impressora, filamento azul, bico quente laranja.
+   A cor mora no símbolo sendo impresso e nas fotos; o resto é neutro e quieto.
+   Azul = ação. Assinatura = linhas de camada. Vidro só nas peças flutuantes.
+   Método: unslop, de Damir Sokolovsky (@heydamir), CC BY 4.0
+   https://github.com/heydamir/unslop
    Os nomes antigos foram mantidos para compatibilidade com conta/checkout.
    ========================================================================== */
 
@@ -32,19 +36,19 @@
   --nex-blue-ring: rgba(0, 174, 255, 0.32);
 
   /* Degradês */
-  --grad-camada: linear-gradient(135deg, #2cc4ff 0%, #0a7cff 50%, #0058f5 100%);
+  --grad-camada: linear-gradient(180deg, #0f6bff 0%, #005cf0 100%);
   --grad-volume: linear-gradient(135deg, #0a6dff 0%, #0117c8 100%);
   --grad-profundidade: linear-gradient(135deg, #0117c8 0%, #00082e 100%);
-  --grad-aurora: linear-gradient(120deg, #9fe2ff 0%, #45b5ff 32%, #2f74ff 64%, #7a66ff 100%);
-  --grad-text: linear-gradient(100deg, #ffffff 0%, #d3efff 38%, #6ec9ff 100%);
-  --grad-button: linear-gradient(180deg, #3d97ff 0%, #0a6dff 52%, #0055ee 100%);
+  --grad-aurora: var(--nex-cyan);
+  --grad-text: linear-gradient(var(--ink-primary), var(--ink-primary));
+  --grad-button: linear-gradient(180deg, #0f6bff 0%, #005cf0 100%);
 
   /* Superfícies */
   --bg-canvas: #05070d;
   --bg-deep: #030409;
-  --bg-surface: #0b0f1a;
-  --bg-surface-elevated: #111726;
-  --bg-subtle: #151c2d;
+  --bg-surface: #0d111a;
+  --bg-surface-elevated: #141925;
+  --bg-subtle: #1a2030;
   --bg-studio: #e9eef5;
   --bg-obsidian: #04060b;
   --bg-obsidian-2: #0a0e18;
@@ -53,14 +57,14 @@
 
   /* Texto */
   --ink-primary: #f4f7fc;
-  --ink-secondary: #a9b5ca;
-  --ink-muted: #707c94;
+  --ink-secondary: #a9b3c6;
+  --ink-muted: #8a94a8;
   --ink-on-dark: #f4f7fc;
-  --ink-on-dark-muted: #95a3bb;
+  --ink-on-dark-muted: #8a94a8;
 
   /* Bordas */
-  --border-subtle: rgba(255, 255, 255, 0.07);
-  --border-strong: rgba(255, 255, 255, 0.14);
+  --border-subtle: rgba(244, 247, 252, 0.08);
+  --border-strong: rgba(244, 247, 252, 0.14);
   --border-accent: rgba(0, 174, 255, 0.32);
   --border-dark: rgba(255, 255, 255, 0.08);
   --border-dark-strong: rgba(255, 255, 255, 0.16);
@@ -76,26 +80,19 @@
   --font-display: 'Manrope', 'Inter', system-ui, sans-serif;
   /* Títulos, preços e chamadas — NEX3D Display (larga: usar ~70% do tamanho da Manrope) */
   --font-brand: 'NEX3D Display', 'Manrope', 'Inter', system-ui, sans-serif;
-  --font-accent: 'Instrument Serif', 'Times New Roman', Georgia, serif;
   --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
   /* Raios */
   --radius-xs: 8px;
   --radius-sm: 12px;
-  --radius-md: 16px;
-  --radius-lg: 22px;
-  --radius-xl: 30px;
+  --radius-md: 14px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
   --radius-pill: 9999px;
 
   /* Liquid Glass — vidro real (blur) só em peças flutuantes */
-  --glass-bg: linear-gradient(
-      160deg,
-      rgba(255, 255, 255, 0.075) 0%,
-      rgba(255, 255, 255, 0.025) 40%,
-      rgba(255, 255, 255, 0.012) 100%
-    ),
-    rgba(12, 17, 29, 0.6);
+  --glass-bg: var(--bg-surface);
   --glass-bg-strong: linear-gradient(
       160deg,
       rgba(255, 255, 255, 0.1) 0%,
@@ -103,17 +100,10 @@
       rgba(255, 255, 255, 0.015) 100%
     ),
     rgba(10, 14, 25, 0.66);
-  --glass-bg-pill: linear-gradient(
-      180deg,
-      rgba(255, 255, 255, 0.11) 0%,
-      rgba(255, 255, 255, 0.04) 100%
-    ),
-    rgba(12, 17, 29, 0.5);
+  --glass-bg-pill: var(--bg-surface-elevated);
   --glass-blur: blur(18px) saturate(170%);
   --glass-blur-heavy: blur(26px) saturate(180%);
-  --glass-rim:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.025);
+  --glass-rim: inset 0 1px 0 rgba(255, 255, 255, 0.05);
   --glass-border: rgba(255, 255, 255, 0.1);
   --glass-border-hover: rgba(120, 200, 255, 0.42);
   --glass-edge: linear-gradient(
@@ -137,16 +127,16 @@
   --shadow-sm: 0 1px 1px rgba(0, 0, 0, 0.25), 0 12px 30px -12px rgba(0, 0, 0, 0.65);
   --shadow-md: 0 2px 4px rgba(0, 0, 0, 0.25), 0 26px 50px -18px rgba(0, 0, 0, 0.75);
   --shadow-lg: 0 4px 10px rgba(0, 0, 0, 0.3), 0 44px 90px -28px rgba(0, 0, 0, 0.85);
-  --shadow-blue: 0 12px 30px -10px rgba(0, 102, 255, 0.75);
-  --glow-blue: 0 0 46px rgba(0, 120, 255, 0.32);
+  --shadow-blue: none;
+  --glow-blue: none;
 
   /* Layout & Movimento */
   --container-max: 1280px;
   --header-h: 72px;
   --mobile-nav-h: 64px;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-glide: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --ease-glide: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
 }
 

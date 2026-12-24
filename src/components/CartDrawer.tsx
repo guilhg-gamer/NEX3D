@@ -23,6 +23,7 @@ import {
   getPixPrice,
   isSaoLuisCep,
 } from '../utils/format';
+import { LiquidGlass } from './LiquidGlass';
 
 interface CartDrawerProps {
   open: boolean;
@@ -167,7 +168,7 @@ export function CartDrawer({
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <ShoppingBag size={19} color="#00AEFF" />
             <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '1.08rem', fontWeight: 700 }}>
-              Sua Sacola ({items.reduce((a, b) => a + b.quantity, 0)})
+              Sua sacola ({items.reduce((a, b) => a + b.quantity, 0)})
             </h2>
           </div>
           <button type="button" className="wish-btn" onClick={onClose} aria-label="Fechar sacola">
@@ -184,7 +185,7 @@ export function CartDrawer({
             ) : (
               <span>
                 Faltam <strong>{formatBRL(freeShippingRemaining)}</strong> para{' '}
-                <strong>Frete Grátis</strong>
+                <strong>frete grátis</strong>
               </span>
             )}
             <div className="free-ship-bar__track">
@@ -225,13 +226,13 @@ export function CartDrawer({
               <p style={{ fontSize: '0.86rem', color: 'var(--ink-muted)', marginTop: 6 }}>
                 Explore nossa coleção de objetos impressos em 3D ou crie uma peça sob medida.
               </p>
-              <button
+              <button data-glass-host=""
                 type="button"
                 className="btn btn--primary"
                 style={{ marginTop: 18 }}
                 onClick={onClose}
-              >
-                Explorar Catálogo
+              ><LiquidGlass kind="cor" />
+                Ver o catálogo
               </button>
             </div>
           ) : (
@@ -535,7 +536,7 @@ export function CartDrawer({
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {user ? (
                 <>
-                  <button
+                  <button data-glass-host=""
                     type="button"
                     disabled={checkingOut}
                     className="btn btn--primary btn--full"
@@ -549,7 +550,7 @@ export function CartDrawer({
                         total,
                       })
                     }
-                  >
+                  ><LiquidGlass kind="cor" />
                     {checkingOut ? (
                       <>
                         <Loader2 size={17} className="spin" />
@@ -579,7 +580,7 @@ export function CartDrawer({
                     <Lock size={14} color="#00AEFF" style={{ flexShrink: 0 }} />
                     <span>É obrigatório criar uma conta ou entrar para concluir a compra.</span>
                   </div>
-                  <button
+                  <button data-glass-host=""
                     type="button"
                     className="btn btn--primary btn--full"
                     onClick={() =>
@@ -592,7 +593,7 @@ export function CartDrawer({
                         total,
                       })
                     }
-                  >
+                  ><LiquidGlass kind="cor" />
                     <UserPlus size={17} />
                     Criar conta para comprar
                     <ArrowRight size={16} />
