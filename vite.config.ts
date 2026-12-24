@@ -5,7 +5,7 @@ export default defineConfig({
   plugins: [react()],
   // pasta só dos arquivos com código no nome: o navegador guarda para sempre (public/_headers)
   build: {
-    assetsDir: 'app',
+    assetsDir: 'js',
     rollupOptions: {
       output: {
         // o React quase nunca muda: em arquivo próprio, continua guardado quando a loja é atualizada

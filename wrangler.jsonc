@@ -24,7 +24,8 @@
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    "not_found_handling": "single-page-application",
+    // arquivo que não existe vai para o worker (serveSite), que decide entre a página e o 404
+    "not_found_handling": "none",
     "run_worker_first": [
       "/api/*",
       "/webhook-infinitepay"

@@ -1,5 +1,41 @@
 import { lazy, useState, type ComponentType } from 'react';
 
+const espera = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
+
+/**
+ * Baixa um pedaço do site sem deixar a tela em branco se ele falhar. Acontece quando a loja é
+ * atualizada com a página aberta (o arquivo antigo some) ou quando a internet cai: tenta de novo
+ * e, se preciso, recarrega a página. No máximo 4 vezes em 2 minutos.
+ */
+export async function semFalta<T>(baixar: () => Promise<T>): Promise<T> {
+  try {
+    return await baixar();
+  } catch (erro) {
+    if (!navigator.onLine) await new Promise((r) => window.addEventListener('online', r, { once: true }));
+    await espera(1200);
+    try {
+      return await baixar();
+    } catch {
+      let vezes: number[] = [];
+      try {
+        vezes = (JSON.parse(sessionStorage.getItem('nex3d_recarregou') || '[]') as number[]).filter((t) => Date.now() - t < 120_000);
+        if (vezes.length >= 4) throw erro;
+        sessionStorage.setItem('nex3d_recarregou', JSON.stringify([...vezes, Date.now()]));
+      } catch {
+        // sem onde contar as tentativas, melhor não arriscar um recarregamento sem fim
+        throw erro;
+      }
+      await espera(1500);
+      window.location.reload();
+      return new Promise<T>(() => {});
+    }
+  }
+}
+
+/** Enfeite: se o arquivo não chegar, a página segue sem ele. */
+export const enfeite = <P extends object>(baixar: () => Promise<ComponentType<P>>) =>
+  lazy(() => baixar().then((C) => ({ default: C }), () => ({ default: (() => null) as ComponentType<P> })));
+
 /**
  * Peça que não precisa vir na abertura da loja. `baixar()` adianta o arquivo quando a página
  * já está pronta; daí em diante ela aparece na hora, sem passar por tela de espera.
@@ -7,20 +43,7 @@ import { lazy, useState, type ComponentType } from 'react';
 export function preguica<P extends object>(carregar: () => Promise<ComponentType<P>>) {
   let pronta: ComponentType<P> | null = null;
   const baixar = () => carregar().then((C) => (pronta = C));
-
-  const Espera = lazy(() =>
-    baixar()
-      .catch(async (erro) => {
-        // O site foi atualizado com a página aberta e o arquivo antigo sumiu: recarrega uma vez.
-        const chave = 'nex3d_recarregou';
-        const ultima = Number(sessionStorage.getItem(chave) || 0);
-        if (!navigator.onLine || Date.now() - ultima < 60_000) throw erro;
-        sessionStorage.setItem(chave, String(Date.now()));
-        window.location.reload();
-        return new Promise<ComponentType<P>>(() => {});
-      })
-      .then((C) => ({ default: C }))
-  ) as unknown as ComponentType<P>;
+  const Espera = lazy(() => semFalta(baixar).then((C) => ({ default: C }))) as unknown as ComponentType<P>;
 
   function Preguica(props: P) {
     const [Peca] = useState<ComponentType<P>>(() => pronta ?? Espera);

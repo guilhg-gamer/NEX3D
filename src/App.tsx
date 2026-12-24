@@ -27,7 +27,7 @@ import { CATEGORIES, PRODUCTS } from './data/products';
 import { useAnimatedPresence } from './hooks/useAnimatedPresence';
 import { useGlobalScrollReveal } from './hooks/useAndroidUX';
 import { api, type UserProfile } from './services/api';
-import { preguica, quandoSobrarTempo } from './utils/preguica';
+import { enfeite, preguica, quandoSobrarTempo, semFalta } from './utils/preguica';
 import type {
   CartItem,
   CategoryId,
@@ -48,12 +48,12 @@ const WishlistModal = preguica(() => import('./components/Modais').then((m) => m
 const EXTRAS = [ProductModal, CartDrawer, SearchModal, WishlistModal, CatalogPage, LegalPage];
 
 // A vitrine não precisa baixar nem executar os fluxos de conta e pagamento.
-const AccountPage = lazy(() => import('./components/AccountPage').then(m => ({ default: m.AccountPage })));
-const BoasVindas = lazy(() => import('./components/BoasVindas').then(m => ({ default: m.BoasVindas })));
-const PaymentSuccessPage = lazy(() => import('./components/PaymentSuccessPage').then(m => ({ default: m.PaymentSuccessPage })));
-const TransparentCheckoutPage = lazy(() => import('./components/TransparentCheckoutPage').then(m => ({ default: m.TransparentCheckoutPage })));
-const DeliveryStep = lazy(() => import('./components/DeliveryStep').then(m => ({ default: m.DeliveryStep })));
-const SupportPage = lazy(() => import('./support/SupportPage'));
+const AccountPage = lazy(() => semFalta(() => import('./components/AccountPage')).then(m => ({ default: m.AccountPage })));
+const BoasVindas = enfeite(() => import('./components/BoasVindas').then((m) => m.BoasVindas));
+const PaymentSuccessPage = lazy(() => semFalta(() => import('./components/PaymentSuccessPage')).then(m => ({ default: m.PaymentSuccessPage })));
+const TransparentCheckoutPage = lazy(() => semFalta(() => import('./components/TransparentCheckoutPage')).then(m => ({ default: m.TransparentCheckoutPage })));
+const DeliveryStep = lazy(() => semFalta(() => import('./components/DeliveryStep')).then(m => ({ default: m.DeliveryStep })));
+const SupportPage = lazy(() => semFalta(() => import('./support/SupportPage')));
 
 type SortOption = 'featured' | 'price-asc' | 'price-desc' | 'newest';
 

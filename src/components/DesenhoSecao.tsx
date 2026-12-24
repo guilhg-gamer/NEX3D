@@ -1,12 +1,13 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { hapticTap } from '../hooks/useAndroidUX';
 import type { Product } from '../types';
 import type { Bichinho } from './DesenhoTecnico';
 import { LiquidGlass } from './LiquidGlass';
+import { enfeite } from '../utils/preguica';
 
 // O desenho (linhas e animação) só é baixado quando a seção está chegando.
-const DesenhoTecnico = lazy(() => import('./DesenhoTecnico'));
+const DesenhoTecnico = enfeite(() => import('./DesenhoTecnico').then((m) => m.default));
 
 const BICHOS: { id: string; bicho: Bichinho; nome: string }[] = [
   { id: 'chaveiro-guaxinim-preto', bicho: 'guaxinim', nome: 'Guaxinim' },

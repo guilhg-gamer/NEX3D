@@ -1,6 +1,6 @@
 /**
  * Cloudflare Worker da loja NEX3D (São Luís — MA).
- * - Serve o frontend React/Vite via env.ASSETS (SPA fallback em wrangler.jsonc)
+ * - Serve o frontend React/Vite via env.ASSETS (as rotas da loja recebem o index.html em serveSite)
  * - Executa todas as rotas /api/* e /webhook-infinitepay usando Cloudflare D1 (env.DB)
  * - Sem dependências Node externas (100% Web APIs + Web Crypto PBKDF2)
  */
@@ -661,6 +661,25 @@ async function checkInfinitePayStatus(handle, { orderNsu, transactionNsu, slug }
   return { ok: resp.ok, status: resp.status, data };
 }
 
+/**
+ * Páginas do site. Os arquivos que existem são entregues antes de chegar aqui; só passam as
+ * rotas da loja (/catalogo, /entrar…), que recebem o index.html, e os arquivos que não existem.
+ * Estes respondem 404 sem cache: se recebessem o index.html (como durante a troca de versão),
+ * o navegador guardaria a página no lugar do arquivo por um ano.
+ */
+async function serveSite(request, url, env) {
+  const found = await env.ASSETS.fetch(request);
+  if (found.status !== 404) return found;
+  const isFile = /^\/(js|app|assets|images|models)\//.test(url.pathname) || /\.[a-z0-9]{2,12}$/i.test(url.pathname);
+  if (isFile || (request.method !== 'GET' && request.method !== 'HEAD')) {
+    return new Response('Não encontrado.', {
+      status: 404,
+      headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
+    });
+  }
+  return env.ASSETS.fetch(new Request(new URL('/', url), { method: request.method, headers: request.headers }));
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -674,7 +693,7 @@ export default {
 
     if (!isApiRoute) {
       if (env.ASSETS) {
-        return env.ASSETS.fetch(request);
+        return serveSite(request, url, env);
       }
       return jsonResponse({ error: 'Rota não encontrada.' }, 404);
     }
